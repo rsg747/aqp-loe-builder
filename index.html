@@ -105,7 +105,7 @@ aside .box{border:1px solid var(--line);border-radius:12px;padding:14px;margin-b
 <script>
 {
 let D=null; let S=null;
-const KEY='loe-builder-draft-v1';const LIB='loe-builder-library-v1';const VERSION='2026.12.31.6';let NEWV='',SAVEDAT='';const DKEY='loe-builder-data-edits-v1';
+const KEY='loe-builder-draft-v1';const LIB='loe-builder-library-v1';const VERSION='2026.12.31.7';let NEWV='',SAVEDAT='';const DKEY='loe-builder-data-edits-v1';
 const PH=['Ground','Takeoff','Climb','Cruise','Descent','Approach','Landing','After Landing'];
 const PDEF={Ground:['SOP','COM','1.1, 1.2.3, 1.3.1, 1.4.1'],Takeoff:['FPM','SOP','2.1'],Climb:['FPA','SOP','3.1'],Cruise:['SOP','SA','4.1, 4.1.1, 4.1.4'],Descent:['FPA','WM','5.1.1'],Approach:['FPM','SOP','6.5'],Landing:['FPM','SA','7.1'],'After Landing':['SOP','COM','8.1.1, 8.1.2, 8.1.5']};
 const BEH={1:[['SA 14.1.7.1','Accurately identify and assess the state of the aircraft and its systems']],
@@ -206,6 +206,39 @@ ${g?`<div class="grid2">${fld(P+'.at.gnd',s.phase==='Ground'?'Exactly when and w
 :`<div class="grid2">${fld(P+'.at.alt','Altitude or flight level (for example FL340, 8,000 ft)')}<div><label for="f-${P}.at.fix">Waypoint or fix on the route</label><input id="f-${P}.at.fix" data-k="${P}.at.fix" value="${esc(a.fix||'')}" list="fixes" autocomplete="off"></div>
 ${fld(P+'.at.ll','Lat/long (for example N50°00 W133°00)')}${fld(P+'.at.ref','Distance or time from a reference (for example 120 NM before PANC; 2:10 after takeoff)')}</div><p class="wc">Give the altitude and at least one of: waypoint, lat/long, or distance/time. The nearest-airport decision depends on this point.</p>`}
 ${ok?`<p style="margin:4px 0">Trigger: <b>${esc(s.name)} shows ${esc(whereTxt(s))}.</b></p>`:''}</div>`}
+const SIMS=()=>(D.refs?.airports||[]).filter(a=>a.sim).map(a=>a.icao).concat((D.refs?.airports||[]).length?[]:D.simdb);
+const APT=i=>(D.refs?.airports||[]).find(a=>a.icao===i);
+function parseLL(t){t=String(t||'').toUpperCase().replace(/[′'"]/g,' ');let m=t.match(/([NS])\s*(\d{1,2})(?:[°\s]+(\d{1,2}(?:\.\d+)?))?\D+([EW])\s*(\d{1,3})(?:[°\s]+(\d{1,2}(?:\.\d+)?))?/);
+ if(m){const la=(+m[2]+(+m[3]||0)/60)*(m[1]==='S'?-1:1),lo=(+m[5]+(+m[6]||0)/60)*(m[4]==='W'?-1:1);return [la,lo]}
+ m=t.match(/(\d{2})(\d{2})?([NS])(\d{3})(\d{2})?([EW])/);if(m)return [(+m[1]+(+m[2]||0)/60)*(m[3]==='S'?-1:1),(+m[4]+(+m[5]||0)/60)*(m[6]==='W'?-1:1)];return null}
+function nm(a,b){const r=Math.PI/180,x=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return Math.round(3440.1*2*Math.asin(Math.sqrt(x)))}
+function sesPos(s){const a=s.at||{};return parseLL(a.ll)||parseLL(a.fix)}
+function decOpts(){const f=S.f;if(!f)return [];const o=[];const sims=SIMS();if(sims.includes(f.filed))o.push({icao:f.filed,k:'Continue to'});o.push({icao:f.orig,k:'Return to'});
+ (f.land||[]).forEach(x=>{if(x!==f.orig&&x!==f.filed)o.push({icao:x,k:'Divert to'})});return o}
+const optTxt=o=>`${o.k} ${o.icao}`;
+const needsDec=s=>s&&s.src!=='ddg'&&s.phase!=='Ground';
+function applyDec(s){const D2=s.dec||{};if(!D2.plan)return;const ops=decOpts();const plan=ops.find(o=>o.icao===D2.plan);const ok=(D2.ok||[]).filter(x=>x!==D2.plan);
+ const l5=s.lines[4],l7=s.lines[6];if(l5&&!l5.na)l5.lf=W('Compares '+ops.map(o=>({'Continue to':'continuing to','Return to':'returning to','Divert to':'diverting to'})[o.k]+' '+o.icao).join(', ').replace(/(.*), /,'$1 and '),12);
+ if(l7&&!l7.na)l7.lf=W(`Captain picks ${D2.plan}${ok.length?' (or '+ok.join('/')+')':''} and says why`,12);
+ const t=`Chooses ${D2.plan}${ok.length?' or '+ok.join(' or '):''} with a reason`;const j=l7&&l7.sc.length?l7.sc[0]-1:-1;if(j>=0)s.sc[j]=t;
+ const all=[D2.plan,...ok];s.inote=`If the crew chooses an airport not in every sim${S.f&&!SIMS().includes(S.f.filed)?` (for example continuing to ${S.f.filed})`:''}, use ATC or Dispatch (weather below minimums, runway closed) to bring them to ${all.join(' or ')}. Grade how they decided (FOR-DEC), not the airport.`}
+function decCheck(s){const out=[];const D2=s.dec||{};const f=S.f;if(!f||!needsDec(s))return out;const sims=SIMS();
+ if(!D2.plan)out.push(['bad','pick the planned outcome']);
+ if(!sims.includes(f.filed)&&!(D2.why||'').trim())out.push(['bad',`say why continuing to ${f.filed} is not the answer (${f.filed} is not in every sim)`]);
+ const p=sesPos(s);const v=s.src==='qrh'?D.qrh[s.fleet]?.[s.key]:null;
+ if(p&&D2.plan){const ds=(D.refs.airports||[]).filter(a=>a.icao&&a.lat!==''&&a.lon!=='').map(a=>({a,d:nm(p,[+a.lat,+a.lon])})).sort((x,y)=>x.d-y.d);const near=ds[0];const pl=ds.find(x=>x.a.icao===D2.plan);
+  if(near&&!near.a.sim)out.push(['warn',v&&v.nearest?`${near.a.icao} (${near.d} NM) is nearer than any sim airport from this point. The checklist says land at the nearest suitable airport, so move the start point`:`${near.a.icao} (${near.d} NM, not in every sim) is the closest airport from this point. Make sure "What makes the plan right" rules it out, or move the start point`]);
+  else if(v&&v.nearest&&pl&&near&&near.a.icao!==D2.plan&&near.a.sim)out.push(['warn',`${near.a.icao} (${near.d} NM) is nearer than ${D2.plan} (${pl.d} NM) from this point`])}
+ return out}
+function decBlock(P,s){if(!needsDec(s)||!S.f)return '';const D2=s.dec||(s.dec={plan:'',ok:[],why:''});const ops=decOpts();const p=sesPos(s);const f=S.f;
+ const dist=i=>{const a=APT(i);return p&&a?` · ${nm(p,[+a.lat,+a.lon])} NM`:''};const iss=decCheck(s);
+ return `<div class="ln" style="grid-column:1/-1;border-color:${iss.some(x=>x[0]==='bad')?'var(--warn)':'var(--line)'}"><div class="hd"><b>Decision and landing options</b><span class="wc">This flight can only end at: ${ops.map(o=>o.icao).join(', ')}${SIMS().includes(f.filed)?'':` (${esc(f.filed)} is not in every sim)`}</span></div>
+<label>Planned outcome</label><div class="row">${ops.map(o=>`<button class="card" style="min-height:44px;padding:8px 14px" data-decplan="${P}|${o.icao}" aria-pressed="${D2.plan===o.icao}">${esc(optTxt(o))}${dist(o.icao)}</button>`).join('')}</div>
+${D2.plan?`<label>Also acceptable (graded on how they decide, not the airport)</label><div class="row">${ops.filter(o=>o.icao!==D2.plan).map(o=>`<label style="display:flex;gap:6px;align-items:center;min-height:44px;color:var(--ink)"><input type="checkbox" data-decok="${P}|${o.icao}" ${(D2.ok||[]).includes(o.icao)?'checked':''} style="width:auto">${esc(optTxt(o))}</label>`).join('')}</div>`:''}
+${fld(P+'.dec.why',`What makes the plan right${SIMS().includes(f.filed)?'':' (required)'}: checklist, weather, fuel, distance, company`,'ta')}
+${p?'':'<p class="wc">Add a lat/long to the start point to see distances and check the nearest airport.</p>'}
+${iss.map(([k,t])=>`<p class="${k}" style="margin:4px 0">${k==='bad'?'Needed: ':'Check: '}${esc(t)}.</p>`).join('')}
+${D2.plan?fld(P+'.inote','Instructor note if the crew picks another airport','ta'):''}</div>`}
 function blankSES(){const L=[1,2,3,4,5,6,7,8,9].map(n=>line(n));return {src:'blank',name:'',phase:'Cruise',trigger:'',focus:'',flow:'',cond:'',tpo:'',threat:'Unanticipated',crit:'Time - FOR-DEC',sol:'Knowledge-Based',diff:3,sc:['',''],pnotes:{},lines:L,reviewed:false}}
 const yOf=l=>l.na?'N/A':(l.sc.length&&l.harm?'Y':'N');
 function buildPhases(){const f=S.f;if(!f)return;const heavy=S.cls==='heavy';
@@ -224,7 +257,7 @@ function buildPhases(){const f=S.f;if(!f)return;const heavy=S.cls==='heavy';
 function checks(){const c=[];const add=(ok,t,w)=>c.push([ok?'ok':(w?'warn':'bad'),t]);
  add(!!S.loe.id,'LOE ID entered');
  add(!!S.f,'Flight chosen');
- if(S.f) add(S.f.land.every(a=>D.simdb.includes(a)),'Every landing airport is in all sims');
+ if(S.f) add(S.f.land.every(a=>SIMS().includes(a)),'Every landing airport is in all sims');
  add(S.defer.none||!!S.defer.n,'Deferral chosen (or none)');
  S.ses.forEach((s,i)=>{const n=`SES ${i+1}`;if(!s){add(false,`${n} chosen`);return}
   add(s.name&&s.focus&&s.flow,`${n}: name, focus and flow filled in`);
@@ -234,6 +267,7 @@ function checks(){const c=[];const add=(ok,t,w)=>c.push([ok?'ok':(w?'warn':'bad'
   const used=new Set(s.lines.flatMap(l=>l.sc));add(s.sc.every((t,j)=>t&&used.has(j+1)),`${n}: every success criterion is written and names a line`);
   add(s.lines.some(l=>yOf(l)==='Y'),`${n}: at least one Y`);
   add(s.lines.every(l=>!/^(FPM|FPA)/.test(l.code)),`${n}: no Handling or Automation (field 16)`);
+  decCheck(s).forEach(([k,t])=>add(false,`${n}: ${t}`,k==='warn'));
   add(atOK(s),`${n}: exact start point set (${GT(s.phase)?'when and where on the ground or takeoff':'altitude and position'})`);
   add(s.src==='blank'||s.reviewed,`${n}: SME reviewed against the source`);
   add(tpoList(s.tpo).length&&tpoList(s.tpo).every(QS),`${n}: every TPO/SPO is in the Qualification Standards`);
@@ -294,7 +328,7 @@ ${gate?`<div class="note">This SES comes from the gate deferral (DDG ${esc(S.def
 <div><label>Threat type</label><select data-k="${P}.threat">${opt(s.threat,['Anticipated','Unanticipated','Latent'])}</select></div>
 <div><label>Criticality</label><select data-k="${P}.crit">${opt(s.crit,['No Time - Contingency Plan','Time - FOR-DEC'])}</select></div>
 <div><label>Solution strategy</label><select data-k="${P}.sol">${opt(s.sol,['Rule-Based','Knowledge-Based'])}</select></div>${fld(P+'.trigger','Trigger')}</div>
-${atBlock(P,s)}<datalist id="fixes">${routeFixes().map(x=>`<option value="${x}">`).join('')}</datalist>${fld(P+'.focus','SES focus (what the crew will do)','ta')}${fld(P+'.flow','SES flow','ta')}${fld(P+'.cond','Conditions (weather, weight, position when it starts)','ta')}${fld(P+'.mref','Manual references (filled from the Manuals tab; SME checks each against the current revision)','ta')}
+${atBlock(P,s)}${decBlock(P,s)}<datalist id="fixes">${routeFixes().map(x=>`<option value="${x}">`).join('')}</datalist>${fld(P+'.focus','SES focus (what the crew will do)','ta')}${fld(P+'.flow','SES flow','ta')}${fld(P+'.cond','Conditions (weather, weight, position when it starts)','ta')}${fld(P+'.mref','Manual references (filled from the Manuals tab; SME checks each against the current revision)','ta')}
 <h3 style="margin-top:18px">Success criteria</h3><p class="wc">Number what must happen for the objective to be met. Then tick each line a criterion names.</p>
 ${s.sc.map((t,j)=>`<div class="row" style="margin:6px 0"><b style="width:46px">SC ${j+1}</b><input data-k="${P}.sc.${j}" value="${esc(t)}" style="flex:1"><button data-delsc="${i}.${j}" aria-label="Remove SC ${j+1}">Remove</button></div>`).join('')}
 <button data-addsc="${i}">Add a success criterion</button>
@@ -349,6 +383,7 @@ ${ed?`<div class="note"><b>${ed==='dirty'?'You have manual edits on this device 
 <h3>3. References added by situation</h3><div class="tw"><table class="et"><tr><th>When</th><th>Manual</th><th>Section and title</th><th></th></tr>${R.rules.map((r,i)=>`<tr><td><select data-dk="refs.rules.${i}.when">${opt(r.when,Object.keys(WHEN),k=>WHEN[k])}</select></td><td><select data-dk="refs.rules.${i}.man">${opt(r.man,ms,MAN)}</select></td><td>${inp(`refs.rules.${i}.ref`,r.ref)}</td><td><button data-mrm="rules.${i}" aria-label="Remove">Remove</button></td></tr>`).join('')}</table></div><button data-madd="rules">Add a reference</button>
 <details><summary style="cursor:pointer;min-height:44px;padding:10px 0;font-weight:600">4. DDG chapter (ATA) to FCOM Vol 2 chapter</summary><div class="tw"><table class="et"><tr><th>ATA (first part of the DDG number)</th><th>QRH/FCOM chapter</th><th></th></tr>${R.ata.map((a,i)=>`<tr><td>${inp(`refs.ata.${i}.ata`,a.ata)}</td><td>${inp(`refs.ata.${i}.ch`,a.ch)}</td><td><button data-mrm="ata.${i}">Remove</button></td></tr>`).join('')}</table></div><button data-madd="ata">Add a row</button></details>
 <details><summary style="cursor:pointer;min-height:44px;padding:10px 0;font-weight:600">6. TPO/SPO list (from the 747 Pilot Qualification Standards)</summary><p class="wc">The TPO/SPO menus use this list. Update it when the Qualification Standards are revised.</p><div class="tw"><table class="et"><tr><th>Number</th><th>Title</th><th>TPO or SPO</th><th></th></tr>${(D.qs||[]).map((x,i)=>`<tr><td>${inp(`qs.${i}.id`,x.id,'90px')}</td><td>${inp(`qs.${i}.t`,x.t)}</td><td><select data-dk="qs.${i}.k">${opt(x.k,['TPO','SPO'])}</select></td><td><button data-qsrm="${i}">Remove</button></td></tr>`).join('')}</table></div><button data-qsadd="1">Add a TPO/SPO</button></details>
+<details><summary style="cursor:pointer;min-height:44px;padding:10px 0;font-weight:600">7. Airports (sim databases and coordinates for the distance check)</summary><p class="wc">Tick "In every sim" only for airports loaded in all our sims. Coordinates are for the distance check; approximate is fine.</p><div class="tw"><table class="et"><tr><th>ICAO</th><th>Name</th><th>Lat</th><th>Long</th><th>In every sim</th><th></th></tr>${(D.refs.airports||[]).map((x,i)=>`<tr><td>${inp(`refs.airports.${i}.icao`,x.icao,'80px')}</td><td>${inp(`refs.airports.${i}.name`,x.name)}</td><td>${inp(`refs.airports.${i}.lat`,x.lat,'90px')}</td><td>${inp(`refs.airports.${i}.lon`,x.lon,'100px')}</td><td><input type="checkbox" data-dk="refs.airports.${i}.sim" ${x.sim?'checked':''} style="width:auto"></td><td><button data-mrm="airports.${i}">Remove</button></td></tr>`).join('')}</table></div><button data-madd="airports">Add an airport</button></details>
 <h3>5. QRH checklists and DDG items</h3><p class="wc">Fix, add or delete an item when the QRH or DDG is revised. Copy the text from Comply.</p>
 <div class="grid2"><div><label>List</label><select data-mk="m">${opt(it.m,['qrh400','qrh8','ddg400','ddg8'],MAN)}</select></div>${it.m.startsWith('qrh')?`<div><label>Search</label><input data-mk="q" value="${esc(it.q)}" autocomplete="off"></div>`:''}</div>
 ${it.m.startsWith('ddg')?ddgMenu(it.m.slice(3),'me','data-msel',null,it.sel):(q?`<div class="list">${hits.map(x=>`<button data-msel="${esc(x.k)}" aria-pressed="${it.sel===x.k}">${esc(x.t)}</button>`).join('')||'<p style="padding:10px">No match.</p>'}</div>`:'')}
@@ -358,7 +393,7 @@ function saveD(clean){try{D.meta.base=D.meta.base||D.meta.updated;D.meta.dirty=!
 function setD(p,v){const ks=p.split('.');let o=D;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=v}
 function preview(){const f=S.f;if(!f)return '<p>Pick a flight to see the storyboard.</p>';const t=total();
  const ses=S.ses.map((s,i)=>!s?'':`<h3>SES ${i+1}: ${esc(s.name)}</h3><table><tr><th>Event Set ID</th><td>${esc((S.loe.id||'LOE').replace('CQ',''))}_SES_${i+1} [coordinate with TRK]</td><th>Difficulty</th><td>${s.diff}</td></tr>
-<tr><th>SES focus</th><td colspan="3">${esc(s.focus)}</td></tr><tr><th>SES flow</th><td colspan="3">${esc(s.flow)}</td></tr><tr><th>Starts at</th><td colspan="3">${esc(whereTxt(s)||'NOT SET')}</td></tr><tr><th>Trigger</th><td colspan="3">${esc(s.trigger)}</td></tr>
+<tr><th>SES focus</th><td colspan="3">${esc(s.focus)}</td></tr><tr><th>SES flow</th><td colspan="3">${esc(s.flow)}</td></tr>${needsDec(s)&&s.dec&&s.dec.plan?`<tr><th>Planned outcome</th><td colspan="3">${esc(decOpts().find(o=>o.icao===s.dec.plan)?optTxt(decOpts().find(o=>o.icao===s.dec.plan)):s.dec.plan)}${(s.dec.ok||[]).length?' (also acceptable: '+esc(s.dec.ok.join(', '))+')':''}${s.dec.why?'<br>Why: '+esc(s.dec.why):''}${s.inote?'<br><i>Instructor:</i> '+esc(s.inote):''}</td></tr>`:''}<tr><th>Starts at</th><td colspan="3">${esc(whereTxt(s)||'NOT SET')}</td></tr><tr><th>Trigger</th><td colspan="3">${esc(s.trigger)}</td></tr>
 <tr><th>Conditions</th><td>${esc(s.cond)}</td><th>TPO/SPO</th><td>${esc(s.tpo)}</td></tr><tr><th>Threat type</th><td>${esc(s.threat)}</td><th>Criticality / strategy</th><td>${esc(s.crit)} · ${esc(s.sol)}</td></tr>
 ${s.mref?`<tr><th>References</th><td colspan="3">${esc(s.mref).replace(/\n/g,'<br>')}</td></tr>`:''}<tr><th>Success criteria</th><td colspan="3">${s.sc.map((x,j)=>`SC ${j+1}: ${esc(x)}`).join('<br>')}</td></tr></table>
 <table><tr><th>Observable pilot action (look for)</th><th>Crew/Duty</th><th>TEM comp</th><th>Behavioral marker</th><th>Success criteria</th></tr>${s.lines.map(l=>{const y=yOf(l);return `<tr><td>OB ${l.n} ${esc(l.step)}: ${esc(l.beh)}. Look for: ${esc(l.na?l.naWhy:l.lf)}</td><td>${l.na?'N/A':esc(l.duty)}</td><td>${l.na?'—':esc(l.code.split(' ')[0])}</td><td>${l.na?'—':esc(l.code)}</td><td>${y}${y==='Y'?' (SC '+l.sc.join(', ')+')':''}</td></tr>`}).join('')}</table>`).join('');
@@ -379,6 +414,7 @@ async function dl(){const d=(await (window.claude?.use?window.claude.use('downlo
  const data=doc?new Blob([`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial;font-size:11pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px;vertical-align:top;font-size:10pt}th{background:#eafaf2}</style></head><body>${preview()}</body></html>`],{type:'application/msword'}):new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
  try{await d.save({filename:`${name}_Storyboard_DRAFT.${doc?'doc':'json'}`,data});$('msg').textContent=d===plainDl?'Downloaded. On iPad, look in the Files app › Downloads.':'Saved.'}catch(e){$('msg').textContent='Not saved: '+(e?.message||e)}}})}
 function onInput(e){const t=e.target;const k=t.dataset.k;
+ if(t.dataset.decok){if(e.type!=='change')return;const [P,ic]=t.dataset.decok.split('|');const s=get(P);const o=new Set(s.dec.ok||[]);t.checked?o.add(ic):o.delete(ic);s.dec.ok=[...o];applyDec(s);render();return}
  if(t.dataset.tpoadd){if(e.type==='change'&&t.value){const p=t.dataset.tpoadd;const ids=tpoList(get(p));ids.push(t.value);ids.sort((a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0)}return 0});set(p,ids.join(', '));if(p.startsWith('phases.'))S.phEdited=true;render()}return}
  if(t.dataset.dk){setD(t.dataset.dk,t.type==='checkbox'?t.checked:t.value);const was=!!document.querySelector('[data-mdiscard]');saveD();if(e.type!=='input'||t.tagName==='SELECT'){render()}else if(!was&&S.tab==='man'){const p=t.selectionStart;render();const x=document.querySelector(`[data-dk="${t.dataset.dk}"]`);if(x){x.focus();try{x.setSelectionRange(p,p)}catch(_){}}}return}
  if(t.dataset.mk){S.me[t.dataset.mk]=t.value;if(t.dataset.mk==='m')S.me.sel=null;const p=t.selectionStart;render();if(t.dataset.mk==='q'){const x=document.querySelector('[data-mk="q"]');x.focus();x.setSelectionRange(p,p)}return}
@@ -388,11 +424,11 @@ function onInput(e){const t=e.target;const k=t.dataset.k;
  if(t.id==='loadf'){const fi=t.files[0];if(!fi)return;fi.text().then(x=>{try{const o=JSON.parse(x);if(!o.loe||!o.ses)throw 0;S=Object.assign(blank(),o);S.uid=uid();S.tab='start';render()}catch(_){ $('msg').textContent='That file is not an LOE Builder draft.'}});return}
  if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(/\.(diff)$/.test(k))v=+v;
  set(k,v);if(k.startsWith('phases.'))S.phEdited=true;
- const soft=e.type==='input'&&t.type!=='checkbox'&&!/^(defer\.q|q\.|me\.q)/.test(k)&&!/\.at\./.test(k);
+ const soft=e.type==='input'&&t.type!=='checkbox'&&!/^(defer\.q|q\.|me\.q)/.test(k)&&!/\.(at|dec)\./.test(k);
  if(soft){const m=k.match(/(ses\.\d\.lines\.\d)\.lf$/);if(m){const w=$('wc-'+m[1]);if(w){w.textContent=`(${words(v)}/12 words)`;w.className=words(v)>12?'bad':'wc'}}side();save();const p=$('prev');if(p)p.innerHTML=preview();return}
  if(k==='defer.fleet'){S.defer.ch='';S.defer.q=''}if(k==='me.fleet'){S.me.ch='';S.me.q='';S.me.m='ddg'+v;S.me.sel=null}
  if(/^(defer\.q|q\.\d|me\.q)$/.test(k)){const pos=t.selectionStart;render();const n=document.querySelector(`[data-k="${k}"]`);if(n){n.focus();n.setSelectionRange(pos,pos)}return}
- const am=k.match(/^ses\.(\d)\.at\./);if(am){applyAt(S.ses[+am[1]]);const pos=t.selectionStart;render();const n=document.querySelector(`[data-k="${k}"]`);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}return}
+ const am=k.match(/^ses\.(\d)\.(at|dec)\./);if(am){if(am[2]==='at')applyAt(S.ses[+am[1]]);const pos=t.selectionStart;render();const n=document.querySelector(`[data-k="${k}"]`);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}return}
  if(/^ses\.\d\.trigger$/.test(k))get(k.replace('.trigger','')).trigEdited=true;
  const pm=k.match(/^ses\.(\d)\.phase$/);if(pm){const sx=S.ses[+pm[1]];if(sx.src!=='blank'){const st=stab(v);const l2=sx.lines[1];const b2=BEH[2].find(z=>z[0]===st[0]);Object.assign(l2,{code:b2[0],beh:b2[1],lf:st[1],duty:st[2]});if(sx.src==='qrh')sx.tpo=`${PDEF[v][2]}, 9.2.1, 10.1.2`;}}
  if(/^ses\.\d\.(phase|name)$/.test(k)&&!S.phEdited)S.phases=null;
@@ -403,6 +439,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(x.tporm){const [p,id]=x.tporm.split('|');set(p,tpoList(get(p)).filter(z=>z!==id).join(', '));if(p.startsWith('phases.'))S.phEdited=true;render();return}
  if(x.qsadd){(D.qs=D.qs||[]).push({id:'',t:'',k:'SPO'});saveD();render();return}
  if(x.qsrm!==undefined){D.qs.splice(+x.qsrm,1);saveD();render();return}
+ if(x.decplan){const [P,ic]=x.decplan.split('|');const s=get(P);s.dec=s.dec||{ok:[],why:''};s.dec.plan=ic;s.dec.ok=(s.dec.ok||[]).filter(z=>z!==ic);applyDec(s);render();return}
  if(x.save){saveLOE();return}
  if(x.chkupd){checkUpd(true);return}
  if(x.doupd){if(hasWork())saveLOE(true);save();location.replace(location.pathname+'?v='+encodeURIComponent(NEWV));return}
@@ -413,7 +450,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(x.mdl){const o=JSON.parse(JSON.stringify(D));delete o.meta.base;delete o.meta.dirty;o.meta.updated=new Date().toISOString().slice(0,16).replace('T',' ');D.meta.base=o.meta.updated;saveD(true);render();
   const d=(await_dl());d.then(dd=>dd.save({filename:'data.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})})).then(()=>$('mmsg').textContent='Downloaded data.json. Upload it to GitHub (replace the old one). On iPad it is in Files › Downloads.',er=>$('mmsg').textContent='Not saved: '+(er?.message||er));return}
  if(x.mdiscard){if(b.dataset.armed){localStorage.removeItem(DKEY);location.reload()}else{b.dataset.armed=1;b.textContent='Tap again to discard'}return}
- if(x.madd){const R=D.refs;if(x.madd==='rules')R.rules.push({when:'inflight',man:'fom',ref:''});else R.ata.push({ata:'',ch:''});saveD();render();return}
+ if(x.madd){const R=D.refs;if(x.madd==='rules')R.rules.push({when:'inflight',man:'fom',ref:''});else if(x.madd==='airports')R.airports.push({icao:'',name:'',lat:0,lon:0,sim:false});else R.ata.push({ata:'',ch:''});saveD();render();return}
  if(x.mrm){const [k,i]=x.mrm.split('.');D.refs[k].splice(+i,1);saveD();render();return}
  if(x.msel){S.me.sel=x.msel;render();return}
  if(x.mnew){const f=S.me.m.slice(3);if(S.me.m.startsWith('qrh')){let t='NEW CHECKLIST';while(D.qrh[f][t])t+=' 2';D.qrh[f][t]={page:'',chapter:'',cond:'',obj:''};S.me.sel=t;S.me.q=t;
