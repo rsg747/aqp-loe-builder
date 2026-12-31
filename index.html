@@ -105,7 +105,7 @@ aside .box{border:1px solid var(--line);border-radius:12px;padding:14px;margin-b
 <script>
 {
 let D=null; let S=null;
-const KEY='loe-builder-draft-v1';const LIB='loe-builder-library-v1';const VERSION='2026.12.31.7';let NEWV='',SAVEDAT='';const DKEY='loe-builder-data-edits-v1';
+const KEY='loe-builder-draft-v1';const LIB='loe-builder-library-v1';const VERSION='2026.12.31.8';let NEWV='',SAVEDAT='';const DKEY='loe-builder-data-edits-v1';
 const PH=['Ground','Takeoff','Climb','Cruise','Descent','Approach','Landing','After Landing'];
 const PDEF={Ground:['SOP','COM','1.1, 1.2.3, 1.3.1, 1.4.1'],Takeoff:['FPM','SOP','2.1'],Climb:['FPA','SOP','3.1'],Cruise:['SOP','SA','4.1, 4.1.1, 4.1.4'],Descent:['FPA','WM','5.1.1'],Approach:['FPM','SOP','6.5'],Landing:['FPM','SA','7.1'],'After Landing':['SOP','COM','8.1.1, 8.1.2, 8.1.5']};
 const BEH={1:[['SA 14.1.7.1','Accurately identify and assess the state of the aircraft and its systems']],
@@ -132,10 +132,10 @@ const W=(t,n)=>{const w=String(t||'').split(/\s+/).filter(Boolean);return w.leng
 function units(title){const m=title.match(/^(.*?)\s((?:[0-9A-Z/\-]+,\s)+[0-9A-Z/\-]+)(\s.*)?$/);if(!m)return null;return {base:m[1],list:m[2].split(/,\s/),rest:m[3]||''}}
 function stab(phase){return phase==='Ground'?['WM 14.1.8.2','Holds and sets priorities before continuing','CA']:phase==='Takeoff'?['SOP 14.1.1.2','Follows the takeoff SOP; no unplanned deviation','PF']:['SA 14.1.7.2','Knows position and altitude while PM runs the checklist','PF']}
 function mk(n,lf,duty,code){const l=line(n,code,lf,duty);return l}
-function genQRH(fleet,title,unit,phase){const v=D.qrh[fleet][title];const u=units(title);const msg=u&&unit?`${u.base} ${unit}${u.rest}`:title;
- const p=`QRH ${v.page}${fleet==='8'?' (747-8)':''}`;const nr=!!v.nearest;const land=(S.f?.land||[]).join(', ')||'per the flight';
+function genQRH(fleet,title,unit,phase,br,co){const v=D.qrh[fleet][title];const nmode=v.nearest===true?'always':(v.nearest||'');br=br||(nmode==='if'?'stays':'');const u=units(title);const msg=u&&unit?`${u.base} ${unit}${u.rest}`:title;
+ const p=`QRH ${v.page}${fleet==='8'?' (747-8)':''}`;const nr=nmode==='always'||(nmode==='if'&&br==='stays');const coTxt=co?' Maintenance Control and Dispatch advise a return or divert.':'';const brTxt=nmode==='if'?(br==='stays'?` Checklist condition met (${String(v.nearIf).replace(/ \/ /g,' or ')}): plan to land at the nearest suitable airport.`:` Checklist condition not met (${String(v.nearIf).replace(/ \/ /g,' or ')} does not happen), so the checklist does not require landing at the nearest suitable airport.`):(nr?' The checklist says plan to land at the nearest suitable airport.':'');const land=(S.f?.land||[]).join(', ')||'per the flight';
  const st=stab(phase);const L=[mk(1,W(`Calls ${msg}`,12),'PF/PM'),mk(2,st[1],st[2],st[0]),mk(3,W(`Runs ${title} (${p}) to completion`,12),'PM'),
-  mk(4,v.cond?W(`States the cause: ${v.cond.replace(/\.$/,'')}`,12):'States what the message means','CA/FO'),
+  mk(4,co?'Gets Maintenance and Dispatch input on the plan':v.cond?W(`States the cause: ${v.cond.replace(/\.$/,'')}`,12):'States what the message means','CA/FO'),
   mk(5,nr?'Names the nearest suitable airports':'Compares continuing, returning and diverting','CA'),
   mk(6,v.inop||v.ldg?'Names the inoperative items and landing factors':'Weighs the risk of continuing','CA/FO'),
   mk(7,nr?'Captain picks the nearest suitable airport and says why':'Captain states the plan and why','CA'),
@@ -145,9 +145,9 @@ function genQRH(fleet,title,unit,phase){const v=D.qrh[fleet][title];const u=unit
  sc.forEach(([t,n],j)=>{L[n-1].sc=[j+1];L[n-1].harm=true});
  const o={src:'qrh',fleet,key:title,unit:unit||'',name:msg,phase,trigger:`${msg} shows.`,
   focus:`The crew will recognize ${msg}, complete the checklist (${p})${nr?' and plan to land at the nearest suitable airport':' and decide whether to continue, return or divert'}.`,
-  flow:`${msg} shows during ${phase.toLowerCase()}.${v.cond?' Condition: '+v.cond:''}${v.obj?' Objective: '+v.obj:''} The crew runs the checklist (${p}).${nr?' The checklist says plan to land at the nearest suitable airport.':''} Landing options for this flight: ${land}.${v.ldg?' Non-normal configuration landing distance check.':''} Dispatch and ATC are neutral.`,
+  flow:`${msg} shows during ${phase.toLowerCase()}.${v.cond?' Condition: '+v.cond:''}${v.obj?' Objective: '+v.obj:''} The crew runs the checklist (${p}).${brTxt}${coTxt} Landing options for this flight: ${land}.${v.ldg?' Non-normal configuration landing distance check.':''} ${co?'ATC is neutral.':'Dispatch and ATC are neutral.'}`,
   cond:'',tpo:`${PDEF[phase][2]}, 9.2.1, 10.1.2`,threat:'Unanticipated',crit:String(v.page).startsWith('0.')?'No Time - Contingency Plan':'Time - FOR-DEC',sol:nr?'Rule-Based':'Knowledge-Based',diff:nr?4:3,
-  sc:sc.map(x=>x[0]),pnotes:{},lines:L,ref:{title:`${title} (${p})`,cond:v.cond||'',obj:v.obj||'',steps:v.steps||[],nearest:nr,ldg:!!v.ldg,parsed:!!v.cond},reviewed:false};o.mref=mrefs(o);return o}
+  nmode,br,co:!!co,nr,sc:sc.map(x=>x[0]),pnotes:{},lines:L,ref:{title:`${title} (${p})`,cond:v.cond||'',obj:v.obj||'',steps:v.steps||[],nearest:nr,ldg:!!v.ldg,parsed:!!v.cond},reviewed:false};o.mref=mrefs(o);return o}
 function genDDG(fleet,n){const e=D.ddg[fleet].find(x=>x.n===n);const parts=e.t.split(' › ');const sh=parts.slice(-2).join(' – ').replace(/\s*\(Notify Dispatch\)/g,'');
  const L=[mk(1,W(`Sees the deferral; reads DDG ${n}`,12),'CA/FO'),mk(2,'Holds the departure until the release is confirmed','CA','WM 14.1.8.2'),
   mk(3,e.ops?'Completes the DDG (O) procedure':'Applies the DDG provisos','CA/FO'),mk(4,e.note?'Reads the Operations Note and provisos':'Reads the provisos and limits','CA/FO'),
@@ -165,7 +165,7 @@ const MAN=id=>{const m=(D.refs?.manuals||[]).find(x=>x.id===id);return m?`${m.na
 const WHEN={inflight:'Every in-flight SES',gate:'Every gate deferral SES',nearest:'Checklist says land at nearest suitable',ldg:'Checklist calls for landing distance',heavy:'Heavy flight',etops:'ETOPS flight'};
 function mrefs(o){const R=D.refs;if(!R)return '';const out=[];const add=(id,t)=>{if(t){const x=`${MAN(id)}: ${t}`;if(!out.includes(x))out.push(x)}};
  let row,flags={heavy:S.cls==='heavy',etops:!!S.f?.etops};
- if(o.src==='qrh'){const v=D.qrh[o.fleet][o.key]||{};add(o.fleet==='8'?'qrh8':'qrh400',`${o.key}, page ${v.page}`);row=R.chapters.find(c=>c.n===String(v.page).split('.')[0]);Object.assign(flags,{inflight:true,nearest:!!v.nearest,ldg:!!v.ldg})}
+ if(o.src==='qrh'){const v=D.qrh[o.fleet][o.key]||{};add(o.fleet==='8'?'qrh8':'qrh400',`${o.key}, page ${v.page}`);row=R.chapters.find(c=>c.n===String(v.page).split('.')[0]);Object.assign(flags,{inflight:true,nearest:o.nr!==undefined?!!o.nr:(v.nearest==='always'||v.nearest===true),ldg:!!v.ldg})}
  else if(o.src==='ddg'){add(o.fleet==='8'?'ddg8':'ddg400',`DDG ${o.key}`);const a=R.ata.find(z=>z.ata===o.key.split('-')[0]);row=a&&R.chapters.find(c=>c.n===a.ch);flags.gate=true;flags.heavy=false;flags.etops=false}
  if(row){add(o.fleet==='8'?'fcom2_8':'fcom2_400',row.fcom2&&`Chapter ${row.fcom2}`);add('fcom1',row.fcom1);if(o.src==='qrh')add('fcom1',row.sp);if(o.src==='qrh')add('fctm',row.fctm)}
  R.rules.forEach(r=>{if(flags[r.when])add(r.man,r.ref)});return out.join('\n')}
@@ -225,7 +225,7 @@ function applyDec(s){const D2=s.dec||{};if(!D2.plan)return;const ops=decOpts();c
 function decCheck(s){const out=[];const D2=s.dec||{};const f=S.f;if(!f||!needsDec(s))return out;const sims=SIMS();
  if(!D2.plan)out.push(['bad','pick the planned outcome']);
  if(!sims.includes(f.filed)&&!(D2.why||'').trim())out.push(['bad',`say why continuing to ${f.filed} is not the answer (${f.filed} is not in every sim)`]);
- const p=sesPos(s);const v=s.src==='qrh'?D.qrh[s.fleet]?.[s.key]:null;
+ const p=sesPos(s);const v=s.src==='qrh'?{nearest:s.nr!==undefined?s.nr:(D.qrh[s.fleet]?.[s.key]||{}).nearest==='always'}:null;
  if(p&&D2.plan){const ds=(D.refs.airports||[]).filter(a=>a.icao&&a.lat!==''&&a.lon!=='').map(a=>({a,d:nm(p,[+a.lat,+a.lon])})).sort((x,y)=>x.d-y.d);const near=ds[0];const pl=ds.find(x=>x.a.icao===D2.plan);
   if(near&&!near.a.sim)out.push(['warn',v&&v.nearest?`${near.a.icao} (${near.d} NM) is nearer than any sim airport from this point. The checklist says land at the nearest suitable airport, so move the start point`:`${near.a.icao} (${near.d} NM, not in every sim) is the closest airport from this point. Make sure "What makes the plan right" rules it out, or move the start point`]);
   else if(v&&v.nearest&&pl&&near&&near.a.icao!==D2.plan&&near.a.sim)out.push(['warn',`${near.a.icao} (${near.d} NM) is nearer than ${D2.plan} (${pl.d} NM) from this point`])}
@@ -233,12 +233,15 @@ function decCheck(s){const out=[];const D2=s.dec||{};const f=S.f;if(!f||!needsDe
 function decBlock(P,s){if(!needsDec(s)||!S.f)return '';const D2=s.dec||(s.dec={plan:'',ok:[],why:''});const ops=decOpts();const p=sesPos(s);const f=S.f;
  const dist=i=>{const a=APT(i);return p&&a?` · ${nm(p,[+a.lat,+a.lon])} NM`:''};const iss=decCheck(s);
  return `<div class="ln" style="grid-column:1/-1;border-color:${iss.some(x=>x[0]==='bad')?'var(--warn)':'var(--line)'}"><div class="hd"><b>Decision and landing options</b><span class="wc">This flight can only end at: ${ops.map(o=>o.icao).join(', ')}${SIMS().includes(f.filed)?'':` (${esc(f.filed)} is not in every sim)`}</span></div>
+${s.src==='qrh'?`<label>What the checklist says</label>${s.nmode==='if'?`<p style="margin:2px 0 6px">Land at the nearest suitable airport only if: <b>${esc((D.qrh[s.fleet][s.key]||{}).nearIf)}</b></p><div class="row"><button class="card" style="min-height:44px;padding:8px 14px" data-br="${P}|stays" aria-pressed="${s.br==='stays'}">It does: land at nearest suitable</button><button class="card" style="min-height:44px;padding:8px 14px" data-br="${P}|clears" aria-pressed="${s.br==='clears'}">It does not: crew decides</button></div>`:`<p style="margin:2px 0 6px">${s.nmode==='always'?'Plan to land at the nearest suitable airport (always).':'No landing requirement in this checklist.'}</p>`}
+<label style="display:flex;gap:8px;align-items:center;min-height:44px;color:var(--ink)"><input type="checkbox" data-co="${P}" ${s.co?'checked':''} style="width:auto">Maintenance Control / Dispatch advise a return or divert</label><p class="wc">Changing these rebuilds the nine lines and success criteria for this SES; the start point and planned outcome are kept.</p>`:''}
 <label>Planned outcome</label><div class="row">${ops.map(o=>`<button class="card" style="min-height:44px;padding:8px 14px" data-decplan="${P}|${o.icao}" aria-pressed="${D2.plan===o.icao}">${esc(optTxt(o))}${dist(o.icao)}</button>`).join('')}</div>
 ${D2.plan?`<label>Also acceptable (graded on how they decide, not the airport)</label><div class="row">${ops.filter(o=>o.icao!==D2.plan).map(o=>`<label style="display:flex;gap:6px;align-items:center;min-height:44px;color:var(--ink)"><input type="checkbox" data-decok="${P}|${o.icao}" ${(D2.ok||[]).includes(o.icao)?'checked':''} style="width:auto">${esc(optTxt(o))}</label>`).join('')}</div>`:''}
 ${fld(P+'.dec.why',`What makes the plan right${SIMS().includes(f.filed)?'':' (required)'}: checklist, weather, fuel, distance, company`,'ta')}
 ${p?'':'<p class="wc">Add a lat/long to the start point to see distances and check the nearest airport.</p>'}
 ${iss.map(([k,t])=>`<p class="${k}" style="margin:4px 0">${k==='bad'?'Needed: ':'Check: '}${esc(t)}.</p>`).join('')}
 ${D2.plan?fld(P+'.inote','Instructor note if the crew picks another airport','ta'):''}</div>`}
+function rebuildQ(P,br,co){const o=get(P);const n=genQRH(o.fleet,o.key,o.unit,o.phase,br,co);['at','dec','tpo','threat','diff','cond','reviewed','trigEdited'].forEach(k=>{if(o[k]!==undefined)n[k]=o[k]});if(o.trigEdited)n.trigger=o.trigger;set(P,n);applyAt(n);applyDec(n);S.phases=null}
 function blankSES(){const L=[1,2,3,4,5,6,7,8,9].map(n=>line(n));return {src:'blank',name:'',phase:'Cruise',trigger:'',focus:'',flow:'',cond:'',tpo:'',threat:'Unanticipated',crit:'Time - FOR-DEC',sol:'Knowledge-Based',diff:3,sc:['',''],pnotes:{},lines:L,reviewed:false}}
 const yOf=l=>l.na?'N/A':(l.sc.length&&l.harm?'Y':'N');
 function buildPhases(){const f=S.f;if(!f)return;const heavy=S.cls==='heavy';
@@ -306,7 +309,7 @@ ${K&&K!=='none'?`${d.n?`<div class="note"><b>Selected:</b> DDG ${esc(d.n)} — $
 ses(i){const G=S.defer.kind==='gate'&&!!S.defer.n;if(i===0&&G&&!S.ses[0]){S.ses[0]=genDDG(S.defer.fleet,S.defer.n)}const s=S.ses[i];const q=S.q[i].toLowerCase().trim();const fq=S.qf[i];const src='qrh';const gate=i===0&&G;
  let list='';
  if(src==='qrh'){const Q=Object.entries(D.qrh[fq]).filter(([t,v])=>!q||(t+' '+v.chapter).toLowerCase().includes(q)).slice(0,120);
-  list=`<div class="list">${Q.map(([t,v])=>`<button data-qrh="${esc(t)}" data-i="${i}" aria-pressed="${S.pend[i]===t}"><b>${esc(t)}</b> <small>${esc(v.chapter)} · QRH ${esc(v.page)}${v.nearest?' · land at nearest suitable':''}${v.cond?'':' · condition not read, generic text'}</small></button>`).join('')}</div>`;
+  list=`<div class="list">${Q.map(([t,v])=>`<button data-qrh="${esc(t)}" data-i="${i}" aria-pressed="${S.pend[i]===t}"><b>${esc(t)}</b> <small>${esc(v.chapter)} · QRH ${esc(v.page)}${v.nearest==='always'||v.nearest===true?' · land at nearest suitable':v.nearest==='if'?' · land at nearest suitable if '+esc(v.nearIf):''}${v.cond?'':' · condition not read, generic text'}</small></button>`).join('')}</div>`;
   const pu=S.pend[i]&&units(S.pend[i]);
   if(S.pend[i]) list+=`<div class="note"><b>${esc(S.pend[i])}</b>${pu?`<label for="un${i}">Which one?</label><select id="un${i}" data-k="un.${i}"><option value="">Choose</option>${opt(S.un[i],pu.list)}</select>`:''}<div class="btns"><button class="go" data-make="${i}" ${pu&&!S.un[i]?'disabled':''}>Build this SES</button></div></div>`}
  else if(src==='ddg'){const L=D.ddg[fq].filter(x=>x.body&&(!q||(x.n+' '+x.t).toLowerCase().includes(q))).slice(0,120);
@@ -369,7 +372,7 @@ V.man=function(){const R=D.refs;const ed=dataEdited();const ms=R.manuals.map(m=>
   if(it.m.startsWith('qrh')){const v=D.qrh[f][it.sel];if(v)form=`<div class="ln"><div class="hd"><b>${esc(it.sel)}</b><button data-mdel="1">Delete this checklist</button></div>
 <div class="grid2"><div><label>Page</label>${inp(`qrh.${f}.${it.sel}.page`,v.page)}</div><div><label>Chapter</label>${inp(`qrh.${f}.${it.sel}.chapter`,v.chapter)}</div></div>
 <label>Condition</label><textarea data-dk="qrh.${f}.${it.sel}.cond">${esc(v.cond||'')}</textarea><label>Objective</label><textarea data-dk="qrh.${f}.${it.sel}.obj">${esc(v.obj||'')}</textarea>
-<label style="color:var(--ink);display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-dk="qrh.${f}.${it.sel}.nearest" ${v.nearest?'checked':''} style="width:auto">Says plan to land at the nearest suitable airport</label>
+<div class="grid2"><div><label>Plan to land at the nearest suitable airport?</label><select data-dk="qrh.${f}.${it.sel}.nearest">${opt(v.nearest===true?'always':(v.nearest||''),['','always','if'],x=>({'':'No','always':'Always','if':'Only if a condition (enter it)'})[x])}</select></div>${(v.nearest==='if')?`<div><label>The condition (as written in the QRH)</label><input data-dk="qrh.${f}.${it.sel}.nearIf" value="${esc(v.nearIf||'')}"></div>`:''}</div>
 <label style="color:var(--ink);display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-dk="qrh.${f}.${it.sel}.ldg" ${v.ldg?'checked':''} style="width:auto">Calls for a non-normal landing distance check</label></div>`}
   else{const v=D.ddg[f][+it.sel];if(v)form=`<div class="ln"><div class="hd"><b>DDG ${esc(v.n)}</b><button data-mdel="1">Delete this item</button></div>
 <div class="grid2"><div><label>DDG number</label>${inp(`ddg.${f}.${it.sel}.n`,v.n)}</div><div><label>Title (use › between levels)</label>${inp(`ddg.${f}.${it.sel}.t`,v.t)}</div></div>
@@ -393,7 +396,7 @@ function saveD(clean){try{D.meta.base=D.meta.base||D.meta.updated;D.meta.dirty=!
 function setD(p,v){const ks=p.split('.');let o=D;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=v}
 function preview(){const f=S.f;if(!f)return '<p>Pick a flight to see the storyboard.</p>';const t=total();
  const ses=S.ses.map((s,i)=>!s?'':`<h3>SES ${i+1}: ${esc(s.name)}</h3><table><tr><th>Event Set ID</th><td>${esc((S.loe.id||'LOE').replace('CQ',''))}_SES_${i+1} [coordinate with TRK]</td><th>Difficulty</th><td>${s.diff}</td></tr>
-<tr><th>SES focus</th><td colspan="3">${esc(s.focus)}</td></tr><tr><th>SES flow</th><td colspan="3">${esc(s.flow)}</td></tr>${needsDec(s)&&s.dec&&s.dec.plan?`<tr><th>Planned outcome</th><td colspan="3">${esc(decOpts().find(o=>o.icao===s.dec.plan)?optTxt(decOpts().find(o=>o.icao===s.dec.plan)):s.dec.plan)}${(s.dec.ok||[]).length?' (also acceptable: '+esc(s.dec.ok.join(', '))+')':''}${s.dec.why?'<br>Why: '+esc(s.dec.why):''}${s.inote?'<br><i>Instructor:</i> '+esc(s.inote):''}</td></tr>`:''}<tr><th>Starts at</th><td colspan="3">${esc(whereTxt(s)||'NOT SET')}</td></tr><tr><th>Trigger</th><td colspan="3">${esc(s.trigger)}</td></tr>
+<tr><th>SES focus</th><td colspan="3">${esc(s.focus)}</td></tr><tr><th>SES flow</th><td colspan="3">${esc(s.flow)}</td></tr>${s.src==='qrh'?`<tr><th>Checklist landing</th><td colspan="3">${s.nmode==='if'?(s.br==='stays'?'Condition happens ('+esc((D.qrh[s.fleet][s.key]||{}).nearIf)+'): land at the nearest suitable airport':'Condition does not happen ('+esc((D.qrh[s.fleet][s.key]||{}).nearIf)+'): no checklist landing requirement'):s.nmode==='always'?'Land at the nearest suitable airport':'No checklist landing requirement'}${s.co?'; Maintenance Control / Dispatch advise a return or divert':''}</td></tr>`:''}${needsDec(s)&&s.dec&&s.dec.plan?`<tr><th>Planned outcome</th><td colspan="3">${esc(decOpts().find(o=>o.icao===s.dec.plan)?optTxt(decOpts().find(o=>o.icao===s.dec.plan)):s.dec.plan)}${(s.dec.ok||[]).length?' (also acceptable: '+esc(s.dec.ok.join(', '))+')':''}${s.dec.why?'<br>Why: '+esc(s.dec.why):''}${s.inote?'<br><i>Instructor:</i> '+esc(s.inote):''}</td></tr>`:''}<tr><th>Starts at</th><td colspan="3">${esc(whereTxt(s)||'NOT SET')}</td></tr><tr><th>Trigger</th><td colspan="3">${esc(s.trigger)}</td></tr>
 <tr><th>Conditions</th><td>${esc(s.cond)}</td><th>TPO/SPO</th><td>${esc(s.tpo)}</td></tr><tr><th>Threat type</th><td>${esc(s.threat)}</td><th>Criticality / strategy</th><td>${esc(s.crit)} · ${esc(s.sol)}</td></tr>
 ${s.mref?`<tr><th>References</th><td colspan="3">${esc(s.mref).replace(/\n/g,'<br>')}</td></tr>`:''}<tr><th>Success criteria</th><td colspan="3">${s.sc.map((x,j)=>`SC ${j+1}: ${esc(x)}`).join('<br>')}</td></tr></table>
 <table><tr><th>Observable pilot action (look for)</th><th>Crew/Duty</th><th>TEM comp</th><th>Behavioral marker</th><th>Success criteria</th></tr>${s.lines.map(l=>{const y=yOf(l);return `<tr><td>OB ${l.n} ${esc(l.step)}: ${esc(l.beh)}. Look for: ${esc(l.na?l.naWhy:l.lf)}</td><td>${l.na?'N/A':esc(l.duty)}</td><td>${l.na?'—':esc(l.code.split(' ')[0])}</td><td>${l.na?'—':esc(l.code)}</td><td>${y}${y==='Y'?' (SC '+l.sc.join(', ')+')':''}</td></tr>`}).join('')}</table>`).join('');
@@ -414,6 +417,7 @@ async function dl(){const d=(await (window.claude?.use?window.claude.use('downlo
  const data=doc?new Blob([`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial;font-size:11pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px;vertical-align:top;font-size:10pt}th{background:#eafaf2}</style></head><body>${preview()}</body></html>`],{type:'application/msword'}):new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
  try{await d.save({filename:`${name}_Storyboard_DRAFT.${doc?'doc':'json'}`,data});$('msg').textContent=d===plainDl?'Downloaded. On iPad, look in the Files app › Downloads.':'Saved.'}catch(e){$('msg').textContent='Not saved: '+(e?.message||e)}}})}
 function onInput(e){const t=e.target;const k=t.dataset.k;
+ if(t.dataset.co){if(e.type!=='change')return;const P=t.dataset.co;const o=get(P);rebuildQ(P,o.br,t.checked);render();return}
  if(t.dataset.decok){if(e.type!=='change')return;const [P,ic]=t.dataset.decok.split('|');const s=get(P);const o=new Set(s.dec.ok||[]);t.checked?o.add(ic):o.delete(ic);s.dec.ok=[...o];applyDec(s);render();return}
  if(t.dataset.tpoadd){if(e.type==='change'&&t.value){const p=t.dataset.tpoadd;const ids=tpoList(get(p));ids.push(t.value);ids.sort((a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0)}return 0});set(p,ids.join(', '));if(p.startsWith('phases.'))S.phEdited=true;render()}return}
  if(t.dataset.dk){setD(t.dataset.dk,t.type==='checkbox'?t.checked:t.value);const was=!!document.querySelector('[data-mdiscard]');saveD();if(e.type!=='input'||t.tagName==='SELECT'){render()}else if(!was&&S.tab==='man'){const p=t.selectionStart;render();const x=document.querySelector(`[data-dk="${t.dataset.dk}"]`);if(x){x.focus();try{x.setSelectionRange(p,p)}catch(_){}}}return}
@@ -439,6 +443,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(x.tporm){const [p,id]=x.tporm.split('|');set(p,tpoList(get(p)).filter(z=>z!==id).join(', '));if(p.startsWith('phases.'))S.phEdited=true;render();return}
  if(x.qsadd){(D.qs=D.qs||[]).push({id:'',t:'',k:'SPO'});saveD();render();return}
  if(x.qsrm!==undefined){D.qs.splice(+x.qsrm,1);saveD();render();return}
+ if(x.br){const [P,v]=x.br.split('|');const o=get(P);rebuildQ(P,v,o.co);render();return}
  if(x.decplan){const [P,ic]=x.decplan.split('|');const s=get(P);s.dec=s.dec||{ok:[],why:''};s.dec.plan=ic;s.dec.ok=(s.dec.ok||[]).filter(z=>z!==ic);applyDec(s);render();return}
  if(x.save){saveLOE();return}
  if(x.chkupd){checkUpd(true);return}
@@ -471,7 +476,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(x.make!==undefined){const i=+x.make;S.ses[i]=genQRH(S.qf[i],S.pend[i],S.un[i],S.ph[i]);S.pend[i]=null;S.phases=null;render();return}
  if(x.ddgses){const i=+x.i;S.ses[i]=genDDG(S.qf[i],x.ddgses);S.phases=null;render();return}
  if(x.regen!==undefined){const i=+x.regen;const s=S.ses[i];if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to rebuild';return}
-  S.ses[i]=s.src==='ddg'?genDDG(s.fleet,s.key):s.src==='qrh'?genQRH(s.fleet,s.key,s.unit,s.phase):s;S.phases=null;render();return}
+  S.ses[i]=s.src==='ddg'?genDDG(s.fleet,s.key):s.src==='qrh'?genQRH(s.fleet,s.key,s.unit,s.phase,s.br,s.co):s;S.phases=null;render();return}
  if(x.blank!==undefined){S.ses[+x.blank]=blankSES();S.phases=null;render();return}
  if(x.addsc!==undefined){S.ses[+x.addsc].sc.push('');render();return}
  if(x.delsc){const [i,j]=x.delsc.split('.').map(Number);const s=S.ses[i];s.sc.splice(j,1);s.lines.forEach(l=>{l.sc=l.sc.filter(v=>v!==j+1).map(v=>v>j+1?v-1:v)});render();return}
