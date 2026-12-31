@@ -66,9 +66,10 @@ main{max-width:1240px;margin:0 auto;padding:18px 16px 60px;display:grid;grid-tem
 <h1>LOE Builder <span style="font-size:.4em;vertical-align:middle;background:#c0262d;color:#fff;padding:3px 10px;border-radius:6px;letter-spacing:.08em">DRAFT</span></h1>
 <p>Pick the flight, then build each event set from a QRH checklist or a DDG item. The worksheet, phases and nine-line observable actions fill themselves in from the manuals, built to the SES Build Standard (draft). The SME reviews; no AI needed.</p>
 </div><div class="w" id="ver" style="font-size:12px;color:#e6fff2;opacity:.9;padding-top:6px"></div></header>
-<nav aria-label="Steps"><div class="w" id="tabs"></div></nav>
+<nav aria-label="Steps"><div class="w" id="tabs"></div><div class="w" id="bar"></div></nav>
 <style>
-aside{position:sticky;top:64px;align-self:start}
+aside{position:sticky;top:120px;align-self:start}
+#bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 16px 8px}#bar button{min-height:40px;font-size:14px;padding:6px 12px}#bar .st{font-size:13px;color:var(--mut)}#bar .upd{background:#c0262d;color:#fff;border-color:#c0262d}
 @media(max-width:900px){aside{position:static}}
 aside .box{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
 .tot{font:600 44px/1 'Space Grotesk',sans-serif}
@@ -102,7 +103,7 @@ aside .box{border:1px solid var(--line);border-radius:12px;padding:14px;margin-b
 <script>
 {
 let D=null; let S=null;
-const KEY='loe-builder-draft-v1';const DKEY='loe-builder-data-edits-v1';
+const KEY='loe-builder-draft-v1';const LIB='loe-builder-library-v1';const VERSION='2026.12.31.4';let NEWV='',SAVEDAT='';const DKEY='loe-builder-data-edits-v1';
 const PH=['Ground','Takeoff','Climb','Cruise','Descent','Approach','Landing','After Landing'];
 const PDEF={Ground:['SOP','COM','1.1, 1.2.3, 1.3, 1.4'],Takeoff:['FPM','SOP','2.1'],Climb:['FPA','SOP','3.1'],Cruise:['SOP','SA','4.1, 4.1.1, 4.1.4'],Descent:['FPA','WM','5.1.1'],Approach:['FPM','SOP','6.5'],Landing:['FPM','SA','7.1'],'After Landing':['SOP','COM','8.1.1, 8.1.2, 8.1.5']};
 const BEH={1:[['SA 14.1.7.1','Accurately identify and assess the state of the aircraft and its systems']],
@@ -121,7 +122,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const words=s=>String(s||'').trim().split(/\s+/).filter(Boolean).length;
 const $=id=>document.getElementById(id);
 function blank(){return {tab:'start',loe:{id:'',sme:'',date:'',fleet:'Both (-400 and 747-8 SIM 4)'},cls:'',fid:'',f:null,defer:{fleet:'400',n:'',t:'',none:false,q:'',kind:'',ch:''},ses:[null,null],q:['',''],qf:['400','400'],src:['qrh','qrh'],ph:['Cruise','Cruise'],un:['',''],pend:[null,null],phases:null,phEdited:false};}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} window.claude?.hot?.snapshot?.(()=>S);}
+let ASV;function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(ASV);ASV=setTimeout(()=>{if(S.uid&&lib()[S.uid]){saveLOE(true);const e=$('savest');if(e)e.textContent='Saved '+SAVEDAT}},1500); window.claude?.hot?.snapshot?.(()=>S);}
 function get(p){return p.split('.').reduce((o,k)=>o==null?o:o[k],S)}
 function set(p,v){const ks=p.split('.');let o=S;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=v}
 function line(n,code,lf,duty){const b=BEH[n].find(x=>x[0]===code)||BEH[n][0];return {n,step:STEPN[n],code:b[0],beh:b[1],duty:duty||'',lf:lf||'',na:false,naWhy:'',sc:[],harm:false}}
@@ -173,6 +174,18 @@ function ddgMenu(fleet,base,attr,selN,selIdx){const st=get(base);const L=D.ddg[f
 <div><label>Chapter</label><select data-k="${base}.ch"><option value="">Pick a chapter</option>${opt(st.ch,chs,c=>`${c} ${AN[c]||''} (${L.filter(x=>x.n.startsWith(c+'-')).length})`)}</select></div></div>
 <label>Or search (number or words, for example 34-61 or demand pump)</label><input data-k="${base}.q" value="${esc(st.q||'')}" autocomplete="off">
 ${items.length?`<div class="list" style="max-height:420px">${items.map(([x,i])=>{const lv=Math.max(0,(x.lvl||3)-3);const v=attr==='data-msel'?String(i):x.n;const on=attr==='data-msel'?selIdx===String(i):selN===x.n;return `<button ${attr}="${esc(v)}" aria-pressed="${on}" style="padding-left:${12+lv*22}px"><b>${esc(x.n)}</b> ${esc(lv?x.t.split(' › ').slice(-lv).join(' › '):x.t)}</button>`}).join('')}</div><p class="wc">${q&&items.length>=80?'Showing the first 80 matches. Type more to narrow. ':''}Indented lines are the dispatch conditions under an item. Check the item page in the DDG.</p>`:(q?'<p class="wc">No match.</p>':'')}`}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function lib(){try{return JSON.parse(localStorage.getItem(LIB)||'{}')}catch(e){return {}}}
+function putLib(L){try{localStorage.setItem(LIB,JSON.stringify(L));return true}catch(e){alert('This device is out of storage for saved LOEs. Delete one or use Save draft (.json) on the last tab.');return false}}
+const hasWork=()=>!!(S.loe.id||S.f||S.ses[0]||S.ses[1]);
+function saveLOE(quiet){if(!S.uid)S.uid=uid();const L=lib();const st=JSON.parse(JSON.stringify(S));delete st.me;
+ L[S.uid]={name:S.loe.id||'Untitled LOE',flight:S.f?S.f.label||'':'',ses:S.ses.filter(Boolean).map(x=>x.name).join(' · '),updated:new Date().toISOString(),state:st};
+ if(putLib(L)){SAVEDAT=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});if(!quiet)bar()}}
+function bar(){const n=Object.keys(lib()).length;const inLib=S.uid&&lib()[S.uid];
+ $('bar').innerHTML=`<button class="go" data-save="1">Save</button><button data-tab="lib">My LOEs (${n})</button><button data-newloe="1">New LOE</button><button data-chkupd="1">Check for updates</button>
+${NEWV?`<button class="upd" data-doupd="1">Update to ${esc(NEWV)}</button>`:''}<span class="st" id="savest">${SAVEDAT?`Saved ${esc(SAVEDAT)}`:inLib?'In My LOEs':'Not saved to My LOEs yet'}</span>`}
+async function checkUpd(manual){try{const t=await (await fetch('index.html?cb='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSION='([^']+)'/);
+ if(m&&m[1]!==VERSION){NEWV=m[1];bar();if(manual)$('savest').textContent='A new version is ready. Tap Update.'}else if(manual){NEWV='';bar();$('savest').textContent=`You have the latest version (${VERSION}).`}}catch(e){if(manual){bar();$('savest').textContent='Could not check: no connection?'}}}
 function blankSES(){const L=[1,2,3,4,5,6,7,8,9].map(n=>line(n));return {src:'blank',name:'',phase:'Cruise',trigger:'',focus:'',flow:'',cond:'',tpo:'',threat:'Unanticipated',crit:'Time - FOR-DEC',sol:'Knowledge-Based',diff:3,sc:['',''],pnotes:{},lines:L,reviewed:false}}
 const yOf=l=>l.na?'N/A':(l.sc.length&&l.harm?'Y':'N');
 function buildPhases(){const f=S.f;if(!f)return;const heavy=S.cls==='heavy';
@@ -214,7 +227,7 @@ function side(){const ul=$('checks');const c=checks();ul.innerHTML=c.map(([k,t])
 function opt(v,arr,lab){return arr.map(x=>`<option value="${esc(x)}" ${x==v?'selected':''}>${esc(lab?lab(x):x)}</option>`).join('')}
 function fld(p,l,type){const v=get(p)??'';return `<div><label for="f-${p}">${esc(l)}</label>`+(type==='ta'?`<textarea id="f-${p}" data-k="${p}">${esc(v)}</textarea>`:`<input id="f-${p}" data-k="${p}" value="${esc(v)}">`)+'</div>'}
 const V={
-start(){return `<h2>Start a new LOE</h2><p class="lead">Name it, then work through the tabs. Your work saves in this browser as you type; use Save draft on the last tab to keep a copy.</p>
+start(){return `<h2>Start a new LOE</h2><p class="lead">Name it, then work through the tabs. Tap Save at the top to keep it in My LOEs; after that it saves itself as you work. You can keep several LOEs and switch between them in My LOEs.</p>
 <div class="grid2">${fld('loe.id','LOE ID (for example CQLOE.1_K)')}${fld('loe.sme','SME (builder)')}${fld('loe.date','Date')}
 <div><label for="f-fleet">Versions</label><select id="f-fleet" data-k="loe.fleet">${opt(S.loe.fleet,['Both (-400 and 747-8 SIM 4)','747-400 only','747-8 SIM 4 only'])}</select></div></div>
 <div class="note">How this works: one question picks the flight. Each SES starts from a QRH checklist (in flight) or a DDG item (at the gate) and is filled in from that source, on the nine standard RSO FOR-DEC lines. Y is set by two questions on each line, never by opinion. The checks on the right must all be green before review.</div>
@@ -285,6 +298,12 @@ out(){const c=checks();const bad=c.filter(x=>x[0]==='bad').length;
 <div class="btns"><button class="go" data-dl="doc" hidden>Download storyboard (.doc)</button><button data-dl="json" hidden>Save draft (.json)</button><button data-copy="1">Copy storyboard text</button>
 <label class="card" style="display:inline-flex;align-items:center;margin:0;min-height:44px;padding:8px 14px;color:var(--ink)">Open a saved draft<input type="file" accept=".json" id="loadf" style="display:none"></label><button data-reset="1">Start over</button></div><p id="msg" class="wc"></p>
 <div class="prev" id="prev">${preview()}</div>`}};
+V.lib=function(){const L=lib();const ids=Object.keys(L).sort((a,b)=>L[b].updated.localeCompare(L[a].updated));
+ return `<h2>My LOEs</h2><p class="lead">LOEs saved on this ${/iPad|iPhone/.test(navigator.userAgent)?'iPad':'device'}. Opening one saves the LOE you are working on first. To move an LOE to another device, use Save draft (.json) on the Review tab, then Open a saved draft there.</p>
+<div class="btns"><button class="go" data-newloe="1">Start a new LOE</button></div>
+${ids.length?ids.map(id=>{const x=L[id];const cur=id===S.uid;return `<div class="ln"><div class="hd"><b>${esc(x.name)}${cur?' <span class="tag">open now</span>':''}</b><span class="wc">Saved ${esc(new Date(x.updated).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span></div>
+<p style="margin:4px 0">${esc(x.flight||'No flight yet')}${x.ses?' · '+esc(x.ses):''}</p>
+<div class="row">${cur?'':`<button class="go" data-openloe="${id}">Open</button>`}<button data-duploe="${id}">Duplicate</button><button data-delloe="${id}">Delete</button></div></div>`}).join(''):'<p>No saved LOEs yet. Tap Save at the top to keep the one you are working on.</p>'}`};
 V.man=function(){const R=D.refs;const ed=dataEdited();const ms=R.manuals.map(m=>m.id);
  const inp=(p,v,w)=>`<input data-dk="${p}" value="${esc(v)}" style="${w?'width:'+w:''}">`;
  const it=S.me||(S.me={m:'qrh400',q:'',sel:null});it.fleet=it.m.slice(3);
@@ -329,7 +348,7 @@ ${s.mref?`<tr><th>References</th><td colspan="3">${esc(s.mref).replace(/\n/g,'<b
 <tr><th>Evaluation objectives</th><td colspan="3">${S.ses.filter(Boolean).map(s=>esc(s.focus)).join('<br>')}</td></tr></table>
 <h3>Phases of flight</h3><table><tr><th>Phase</th><th>Focus and flow</th><th>Primary / secondary</th><th>TPO/SPO</th><th>Diff.</th></tr>${(S.phases||[]).map(p=>`<tr><td>${esc(p.name)}</td><td><b>${esc(p.focus)}</b><br>${esc(p.flow)}${p.cond?'<br><i>Conditions:</i> '+esc(p.cond):''}</td><td>${esc(p.prim)} / ${esc(p.sec)}</td><td>${esc(p.tpo)}</td><td>${p.diff}</td></tr>`).join('')}</table>${ses}
 <h3>Second-SME review</h3><table>${checks().map(([k,t])=>`<tr><td>${k==='ok'?'☑':'☐'}</td><td>${esc(t)}</td></tr>`).join('')}<tr><td></td><td>Builder: ________________ Date: ______ &nbsp; Second SME: ________________ Date: ______</td></tr></table>`}
-function render(){if(S.f&&!S.phases&&D)buildPhases();$('panel').innerHTML=V[S.tab]();side();save();if(S.tab==='out')dl()}
+function render(){if(S.f&&!S.phases&&D)buildPhases();$('panel').innerHTML=V[S.tab]();side();save();bar();if(S.tab==='out')dl()}
 function await_dl(){return (window.claude?.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null).then(d=>d||plainDl)}
 const plainDl={save:async({filename,data})=>{const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
 async function dl(){const d=(await (window.claude?.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null))||plainDl;document.querySelectorAll('[data-dl]').forEach(b=>{b.hidden=false;b.onclick=async()=>{const doc=b.dataset.dl==='doc';
@@ -342,7 +361,7 @@ function onInput(e){const t=e.target;const k=t.dataset.k;
  if(t.id==='loaddata'){const fi=t.files[0];if(!fi)return;fi.text().then(x=>{try{const o=JSON.parse(x);if(!o.qrh||!o.ddg||!o.refs)throw 0;D=o;saveD();render();$('mmsg').textContent='Data file opened on this device. Check it, then upload it to GitHub.'}catch(_){$('mmsg').textContent='That is not an LOE Builder data file.'}});return}
  if(t.dataset.sc){const l=get(t.dataset.sc);const v=+t.value;l.sc=t.checked?[...new Set([...l.sc,v])].sort():l.sc.filter(x=>x!==v);render();return}
  if(t.dataset.beh){const l=get(t.dataset.beh);const b=BEH[l.n].find(x=>x[0]===t.value);l.code=b[0];l.beh=b[1];render();return}
- if(t.id==='loadf'){const fi=t.files[0];if(!fi)return;fi.text().then(x=>{try{const o=JSON.parse(x);if(!o.loe||!o.ses)throw 0;S=Object.assign(blank(),o);S.tab='start';render()}catch(_){ $('msg').textContent='That file is not an LOE Builder draft.'}});return}
+ if(t.id==='loadf'){const fi=t.files[0];if(!fi)return;fi.text().then(x=>{try{const o=JSON.parse(x);if(!o.loe||!o.ses)throw 0;S=Object.assign(blank(),o);S.uid=uid();S.tab='start';render()}catch(_){ $('msg').textContent='That file is not an LOE Builder draft.'}});return}
  if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(/\.(diff)$/.test(k))v=+v;
  set(k,v);if(k.startsWith('phases.'))S.phEdited=true;
  const soft=e.type==='input'&&t.type!=='checkbox'&&!/^(defer\.q|q\.|me\.q)/.test(k);
@@ -355,6 +374,13 @@ function onInput(e){const t=e.target;const k=t.dataset.k;
 document.addEventListener('input',onInput);document.addEventListener('change',e=>{if(e.target.tagName==='SELECT'||e.target.type==='checkbox'||e.target.type==='file')onInput(e)});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;
  if(x.tab){S.tab=x.tab;render();scrollTo({top:0});return}
+ if(x.save){saveLOE();return}
+ if(x.chkupd){checkUpd(true);return}
+ if(x.doupd){if(hasWork())saveLOE(true);save();location.replace(location.pathname+'?v='+encodeURIComponent(NEWV));return}
+ if(x.newloe){if(hasWork())saveLOE(true);S=blank();S.uid=uid();render();scrollTo({top:0});return}
+ if(x.openloe){if(hasWork())saveLOE(true);const e=lib()[x.openloe];if(e){S=Object.assign(blank(),JSON.parse(JSON.stringify(e.state)));S.uid=x.openloe;S.tab='start';SAVEDAT='';render();scrollTo({top:0})}return}
+ if(x.duploe){const L=lib();const e=L[x.duploe];const id=uid();const st=JSON.parse(JSON.stringify(e.state));st.uid=id;st.loe.id=(st.loe.id||'Untitled LOE')+' copy';L[id]={...e,name:st.loe.id,updated:new Date().toISOString(),state:st};putLib(L);render();return}
+ if(x.delloe){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to delete';return}const L=lib();delete L[x.delloe];putLib(L);if(S.uid===x.delloe){S.uid=''}render();return}
  if(x.mdl){const o=JSON.parse(JSON.stringify(D));delete o.meta.base;delete o.meta.dirty;o.meta.updated=new Date().toISOString().slice(0,16).replace('T',' ');D.meta.base=o.meta.updated;saveD(true);render();
   const d=(await_dl());d.then(dd=>dd.save({filename:'data.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})})).then(()=>$('mmsg').textContent='Downloaded data.json. Upload it to GitHub (replace the old one). On iPad it is in Files › Downloads.',er=>$('mmsg').textContent='Not saved: '+(er?.message||er));return}
  if(x.mdiscard){if(b.dataset.armed){localStorage.removeItem(DKEY);location.reload()}else{b.dataset.armed=1;b.textContent='Tap again to discard'}return}
@@ -385,11 +411,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(x.delsc){const [i,j]=x.delsc.split('.').map(Number);const s=S.ses[i];s.sc.splice(j,1);s.lines.forEach(l=>{l.sc=l.sc.filter(v=>v!==j+1).map(v=>v>j+1?v-1:v)});render();return}
  if(x.rebuild){buildPhases();render();return}
  if(x.copy){const tmp=document.createElement('div');tmp.innerHTML=preview();navigator.clipboard.writeText(tmp.innerText).then(()=>$('msg').textContent='Copied. Paste into Word.',()=>$('msg').textContent='Copy was blocked by the browser.');return}
- if(x.reset){if(b.dataset.armed){S=blank();render()}else{b.dataset.armed=1;b.textContent='Tap again to erase this LOE'}return}
+ if(x.reset){if(b.dataset.armed){S=blank();S.uid=uid();render()}else{b.dataset.armed=1;b.textContent='Tap again to erase this LOE'}return}
 });
 function start(h){S=blank();try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.loe)S=Object.assign(S,s)}catch(e){}if(h&&h.loe)S=Object.assign(blank(),h);if(S.defer&&S.defer.n&&!S.defer.kind)S.defer.kind=S.ses[0]&&S.ses[0].src==='ddg'?'gate':'paper';
- $('panel').innerHTML='<p>Loading the flight, DDG and QRH lists…</p>';
- const VERSION='2026.12.31.3';fetch('data.json?v='+VERSION+'&t='+Date.now()).then(r=>r.json()).then(d=>{D=d;SERVED=d.meta.updated||'';try{const l=JSON.parse(localStorage.getItem(DKEY)||'null');if(l&&l.meta&&((l.meta.dirty&&l.meta.base>=SERVED)||(l.meta.base||'')>SERVED))D=l;else localStorage.removeItem(DKEY)}catch(e){}$('ver').textContent=`Version ${VERSION} · Manual data updated ${D.meta.updated||''} · manual revisions are on the Manuals tab`;render()}).catch(()=>{$('panel').innerHTML='<p class="bad">The builder data did not load. Reload the page.</p>'})}
+ if(!S.uid)S.uid=uid();
+ $('panel').innerHTML='<p>Loading the flight, DDG and QRH lists…</p>';checkUpd(false);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpd(false)});
+ fetch('data.json?v='+VERSION+'&t='+Date.now()).then(r=>r.json()).then(d=>{D=d;SERVED=d.meta.updated||'';try{const l=JSON.parse(localStorage.getItem(DKEY)||'null');if(l&&l.meta&&((l.meta.dirty&&l.meta.base>=SERVED)||(l.meta.base||'')>SERVED))D=l;else localStorage.removeItem(DKEY)}catch(e){}$('ver').textContent=`Version ${VERSION} · Manual data updated ${D.meta.updated||''} · manual revisions are on the Manuals tab`;render()}).catch(()=>{$('panel').innerHTML='<p class="bad">The builder data did not load. Reload the page.</p>'})}
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
 }
 </script>
