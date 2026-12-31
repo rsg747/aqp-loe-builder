@@ -29,6 +29,8 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}.et{border-collapse:collapse;width:100%;min-width:640px}.et th,.et td{border-bottom:1px solid var(--line);padding:4px;text-align:left;vertical-align:top;font-size:14px}.et input,.et select{min-height:40px;font-size:14px}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 10px;font-size:14px;background:var(--mist)}.chip.bad{border-color:var(--bad);color:var(--bad);background:transparent}.chip button{min-height:34px;min-width:34px;padding:0 8px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -103,9 +105,9 @@ aside .box{border:1px solid var(--line);border-radius:12px;padding:14px;margin-b
 <script>
 {
 let D=null; let S=null;
-const KEY='loe-builder-draft-v1';const LIB='loe-builder-library-v1';const VERSION='2026.12.31.4';let NEWV='',SAVEDAT='';const DKEY='loe-builder-data-edits-v1';
+const KEY='loe-builder-draft-v1';const LIB='loe-builder-library-v1';const VERSION='2026.12.31.5';let NEWV='',SAVEDAT='';const DKEY='loe-builder-data-edits-v1';
 const PH=['Ground','Takeoff','Climb','Cruise','Descent','Approach','Landing','After Landing'];
-const PDEF={Ground:['SOP','COM','1.1, 1.2.3, 1.3, 1.4'],Takeoff:['FPM','SOP','2.1'],Climb:['FPA','SOP','3.1'],Cruise:['SOP','SA','4.1, 4.1.1, 4.1.4'],Descent:['FPA','WM','5.1.1'],Approach:['FPM','SOP','6.5'],Landing:['FPM','SA','7.1'],'After Landing':['SOP','COM','8.1.1, 8.1.2, 8.1.5']};
+const PDEF={Ground:['SOP','COM','1.1, 1.2.3, 1.3.1, 1.4.1'],Takeoff:['FPM','SOP','2.1'],Climb:['FPA','SOP','3.1'],Cruise:['SOP','SA','4.1, 4.1.1, 4.1.4'],Descent:['FPA','WM','5.1.1'],Approach:['FPM','SOP','6.5'],Landing:['FPM','SA','7.1'],'After Landing':['SOP','COM','8.1.1, 8.1.2, 8.1.5']};
 const BEH={1:[['SA 14.1.7.1','Accurately identify and assess the state of the aircraft and its systems']],
 2:[['SA 14.1.7.2','Accurately identify and assess the airplane’s vertical and lateral position and the anticipated flight path'],['SOP 14.1.1.2','Follows SOPs unless a higher degree of safety dictates an appropriate deviation'],['WM 14.1.8.2','Plan, prioritize, and schedule tasks and manage time efficiently']],
 3:[['SOP 14.1.1.3','Identifies and follows all operating instructions in a timely manner'],['L/T 14.1.5.3','Use initiative and give direction when appropriate']],
@@ -157,7 +159,7 @@ function genDDG(fleet,n){const e=D.ddg[fleet].find(x=>x.n===n);const parts=e.t.s
  const o={src:'ddg',fleet,key:n,name:`${sh} deferred at the gate`,phase:'Ground',trigger:`Maintenance defers ${sh} under DDG ${n}.`,
   focus:`The crew will apply DDG ${n}, complete the (O) procedure and confirm the effect on the flight with Dispatch.`,
   flow:`At the gate, Maintenance defers ${sh} (DDG ${n}).${e.prov?' Provisos: '+e.prov:''}${e.ops?' (O): '+e.ops:''}${e.note?' Operations Note: '+e.note:''} Dispatch amends the release if the route or performance changes.`,
-  cond:'',tpo:'1.1, 1.2.3, 1.3, 1.4',threat:'Latent',crit:'Time - FOR-DEC',sol:'Rule-Based',diff:2,sc:sc.map(x=>x[0]),pnotes:{},lines:L,
+  cond:'',tpo:'1.1, 1.1.2, 1.2.3',threat:'Latent',crit:'Time - FOR-DEC',sol:'Rule-Based',diff:2,sc:sc.map(x=>x[0]),pnotes:{},lines:L,
   ref:{title:`DDG ${n} – ${e.t}`,cond:e.prov||'',obj:'',steps:e.ops?[e.ops]:[],note:e.note||'',parsed:!!e.body},reviewed:false};o.mref=mrefs(o);return o}
 const MAN=id=>{const m=(D.refs?.manuals||[]).find(x=>x.id===id);return m?`${m.name} ${m.rev}`:id};
 const WHEN={inflight:'Every in-flight SES',gate:'Every gate deferral SES',nearest:'Checklist says land at nearest suitable',ldg:'Checklist calls for landing distance',heavy:'Heavy flight',etops:'ETOPS flight'};
@@ -186,6 +188,11 @@ function bar(){const n=Object.keys(lib()).length;const inLib=S.uid&&lib()[S.uid]
 ${NEWV?`<button class="upd" data-doupd="1">Update to ${esc(NEWV)}</button>`:''}<span class="st" id="savest">${SAVEDAT?`Saved ${esc(SAVEDAT)}`:inLib?'In My LOEs':'Not saved to My LOEs yet'}</span>`}
 async function checkUpd(manual){try{const t=await (await fetch('index.html?cb='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSION='([^']+)'/);
  if(m&&m[1]!==VERSION){NEWV=m[1];bar();if(manual)$('savest').textContent='A new version is ready. Tap Update.'}else if(manual){NEWV='';bar();$('savest').textContent=`You have the latest version (${VERSION}).`}}catch(e){if(manual){bar();$('savest').textContent='Could not check: no connection?'}}}
+const tpoList=v=>String(v||'').split(/[,;]\s*|\s+(?=\d)/).map(x=>x.trim()).filter(Boolean);
+const QS=id=>(D.qs||[]).find(x=>x.id===id);
+function tpoPick(p,label){const ids=tpoList(get(p));const grp={};(D.qs||[]).forEach(x=>{const g=x.id.split('.')[0];(grp[g]=grp[g]||[]).push(x)});
+ return `<div style="grid-column:1/-1"><label>${esc(label||'TPO/SPO (filled in for you; the SME checks each one)')}</label><div class="chips">${ids.map(id=>{const x=QS(id);return `<span class="chip ${x?'':'bad'}"><b>${esc(id)}</b> ${x?esc(x.t)+(x.k==='TPO'?' (TPO)':''):'Not found in the Qualification Standards'}<button data-tporm="${p}|${esc(id)}" aria-label="Remove ${esc(id)}">✕</button></span>`}).join('')||'<span class="wc">None picked</span>'}</div>
+<select data-tpoadd="${p}" aria-label="Add a TPO or SPO"><option value="">+ Add a TPO or SPO</option>${Object.keys(grp).map(g=>`<optgroup label="${g}.x">${grp[g].filter(x=>!ids.includes(x.id)).map(x=>`<option value="${x.id}">${x.id} ${esc(x.t)}${x.k==='TPO'?' (TPO)':''}</option>`).join('')}</optgroup>`).join('')}</select></div>`}
 function blankSES(){const L=[1,2,3,4,5,6,7,8,9].map(n=>line(n));return {src:'blank',name:'',phase:'Cruise',trigger:'',focus:'',flow:'',cond:'',tpo:'',threat:'Unanticipated',crit:'Time - FOR-DEC',sol:'Knowledge-Based',diff:3,sc:['',''],pnotes:{},lines:L,reviewed:false}}
 const yOf=l=>l.na?'N/A':(l.sc.length&&l.harm?'Y':'N');
 function buildPhases(){const f=S.f;if(!f)return;const heavy=S.cls==='heavy';
@@ -215,6 +222,7 @@ function checks(){const c=[];const add=(ok,t,w)=>c.push([ok?'ok':(w?'warn':'bad'
   add(s.lines.some(l=>yOf(l)==='Y'),`${n}: at least one Y`);
   add(s.lines.every(l=>!/^(FPM|FPA)/.test(l.code)),`${n}: no Handling or Automation (field 16)`);
   add(s.src==='blank'||s.reviewed,`${n}: SME reviewed against the source`);
+  add(tpoList(s.tpo).length&&tpoList(s.tpo).every(QS),`${n}: every TPO/SPO is in the Qualification Standards`);
  });
  if(S.ses[0]&&S.ses[1]) add(PH.indexOf(S.ses[0].phase)<=PH.indexOf(S.ses[1].phase),'SES 1 comes before SES 2');
  const t=total();add(t>=22&&t<=28,`Total difficulty ${t} is in the 22–28 range (pending AQP)`,true);
@@ -268,7 +276,7 @@ ${r?`<div class="note"><b>Built from ${esc(r.title)}.</b> ${r.parsed?'':'<span c
 <div class="row"><button data-regen="${i}">Rebuild from the source</button><span class="wc">Replaces your edits to this SES.</span></div></div>`:''}
 ${gate?`<div class="note">This SES comes from the gate deferral (DDG ${esc(S.defer.n)}). To change it, pick a different item or option on the <button data-tab="defer" style="min-height:36px">Deferral</button> tab.</div>`:`<details><summary style="cursor:pointer;min-height:44px;padding:10px 0">Pick a different event</summary>${pick}</details>`}
 <div class="grid2">${fld(P+'.name','Event set name')}<div><label>Starts in phase</label><select data-k="${P}.phase">${opt(s.phase,PH)}</select></div>
-<div><label>Difficulty (Difficulty Table)</label><select data-k="${P}.diff">${opt(s.diff,[1,2,3,4,5])}</select></div>${fld(P+'.tpo','TPO/SPO')}
+<div><label>Difficulty (Difficulty Table)</label><select data-k="${P}.diff">${opt(s.diff,[1,2,3,4,5])}</select></div>${tpoPick(P+'.tpo')}
 <div><label>Threat type</label><select data-k="${P}.threat">${opt(s.threat,['Anticipated','Unanticipated','Latent'])}</select></div>
 <div><label>Criticality</label><select data-k="${P}.crit">${opt(s.crit,['No Time - Contingency Plan','Time - FOR-DEC'])}</select></div>
 <div><label>Solution strategy</label><select data-k="${P}.sol">${opt(s.sol,['Rule-Based','Knowledge-Based'])}</select></div>${fld(P+'.trigger','Trigger')}</div>
@@ -291,7 +299,7 @@ phases(){if(!S.f)return `<h2>Phases</h2><p class="lead">Pick a flight first.</p>
 <div class="btns"><button data-rebuild="1">Rebuild phases from my choices</button>${S.phEdited?'<span class="warn">Rebuilding replaces your phase edits.</span>':''}</div>
 ${S.phases.map((p,k)=>`<div class="ln"><div class="hd"><b>${k+1} ${esc(p.name)}</b><span class="row"><label style="margin:0">Difficulty</label><select data-k="phases.${k}.diff" style="width:auto">${opt(p.diff,[1,2,3,4,5])}</select></span></div>
 ${fld(`phases.${k}.focus`,'Phase focus')}${fld(`phases.${k}.flow`,'Event set flow','ta')}
-<div class="grid2">${fld(`phases.${k}.prim`,'Primary TEM competency')}${fld(`phases.${k}.sec`,'Secondary TEM competency')}${fld(`phases.${k}.tpo`,'TPO/SPO')}${fld(`phases.${k}.cond`,'Conditions')}</div></div>`).join('')}
+<div class="grid2">${fld(`phases.${k}.prim`,'Primary TEM competency')}${fld(`phases.${k}.sec`,'Secondary TEM competency')}${tpoPick(`phases.${k}.tpo`)}${fld(`phases.${k}.cond`,'Conditions')}</div></div>`).join('')}
 <div class="btns"><button class="go" data-tab="out">Next: review and export</button></div>`},
 out(){const c=checks();const bad=c.filter(x=>x[0]==='bad').length;
  return `<h2>Review and export</h2><p class="lead">${bad?`<span class="bad">${bad} check${bad>1?'s':''} still red.</span> Fix them before review.`:'<span class="ok">All required checks pass.</span> Download the storyboard for the second-SME review.'}</p>
@@ -326,6 +334,7 @@ ${ed?`<div class="note"><b>${ed==='dirty'?'You have manual edits on this device 
 <div class="tw"><table class="et" style="min-width:1000px"><tr><th>Ch</th><th>QRH chapter</th><th>FCOM Vol 2 chapter</th><th>FCOM Vol 1 limitations</th><th>FCOM Vol 1 supplementary</th><th>FCTM</th></tr>${R.chapters.map((c,i)=>`<tr><td>${esc(c.n)}</td><td>${esc(c.name)}</td>${['fcom2','fcom1','sp','fctm'].map(k=>`<td>${inp(`refs.chapters.${i}.${k}`,c[k])}</td>`).join('')}</tr>`).join('')}</table></div>
 <h3>3. References added by situation</h3><div class="tw"><table class="et"><tr><th>When</th><th>Manual</th><th>Section and title</th><th></th></tr>${R.rules.map((r,i)=>`<tr><td><select data-dk="refs.rules.${i}.when">${opt(r.when,Object.keys(WHEN),k=>WHEN[k])}</select></td><td><select data-dk="refs.rules.${i}.man">${opt(r.man,ms,MAN)}</select></td><td>${inp(`refs.rules.${i}.ref`,r.ref)}</td><td><button data-mrm="rules.${i}" aria-label="Remove">Remove</button></td></tr>`).join('')}</table></div><button data-madd="rules">Add a reference</button>
 <details><summary style="cursor:pointer;min-height:44px;padding:10px 0;font-weight:600">4. DDG chapter (ATA) to FCOM Vol 2 chapter</summary><div class="tw"><table class="et"><tr><th>ATA (first part of the DDG number)</th><th>QRH/FCOM chapter</th><th></th></tr>${R.ata.map((a,i)=>`<tr><td>${inp(`refs.ata.${i}.ata`,a.ata)}</td><td>${inp(`refs.ata.${i}.ch`,a.ch)}</td><td><button data-mrm="ata.${i}">Remove</button></td></tr>`).join('')}</table></div><button data-madd="ata">Add a row</button></details>
+<details><summary style="cursor:pointer;min-height:44px;padding:10px 0;font-weight:600">6. TPO/SPO list (from the 747 Pilot Qualification Standards)</summary><p class="wc">The TPO/SPO menus use this list. Update it when the Qualification Standards are revised.</p><div class="tw"><table class="et"><tr><th>Number</th><th>Title</th><th>TPO or SPO</th><th></th></tr>${(D.qs||[]).map((x,i)=>`<tr><td>${inp(`qs.${i}.id`,x.id,'90px')}</td><td>${inp(`qs.${i}.t`,x.t)}</td><td><select data-dk="qs.${i}.k">${opt(x.k,['TPO','SPO'])}</select></td><td><button data-qsrm="${i}">Remove</button></td></tr>`).join('')}</table></div><button data-qsadd="1">Add a TPO/SPO</button></details>
 <h3>5. QRH checklists and DDG items</h3><p class="wc">Fix, add or delete an item when the QRH or DDG is revised. Copy the text from Comply.</p>
 <div class="grid2"><div><label>List</label><select data-mk="m">${opt(it.m,['qrh400','qrh8','ddg400','ddg8'],MAN)}</select></div>${it.m.startsWith('qrh')?`<div><label>Search</label><input data-mk="q" value="${esc(it.q)}" autocomplete="off"></div>`:''}</div>
 ${it.m.startsWith('ddg')?ddgMenu(it.m.slice(3),'me','data-msel',null,it.sel):(q?`<div class="list">${hits.map(x=>`<button data-msel="${esc(x.k)}" aria-pressed="${it.sel===x.k}">${esc(x.t)}</button>`).join('')||'<p style="padding:10px">No match.</p>'}</div>`:'')}
@@ -356,6 +365,7 @@ async function dl(){const d=(await (window.claude?.use?window.claude.use('downlo
  const data=doc?new Blob([`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial;font-size:11pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px;vertical-align:top;font-size:10pt}th{background:#eafaf2}</style></head><body>${preview()}</body></html>`],{type:'application/msword'}):new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
  try{await d.save({filename:`${name}_Storyboard_DRAFT.${doc?'doc':'json'}`,data});$('msg').textContent=d===plainDl?'Downloaded. On iPad, look in the Files app › Downloads.':'Saved.'}catch(e){$('msg').textContent='Not saved: '+(e?.message||e)}}})}
 function onInput(e){const t=e.target;const k=t.dataset.k;
+ if(t.dataset.tpoadd){if(e.type==='change'&&t.value){const p=t.dataset.tpoadd;const ids=tpoList(get(p));ids.push(t.value);ids.sort((a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0)}return 0});set(p,ids.join(', '));if(p.startsWith('phases.'))S.phEdited=true;render()}return}
  if(t.dataset.dk){setD(t.dataset.dk,t.type==='checkbox'?t.checked:t.value);const was=!!document.querySelector('[data-mdiscard]');saveD();if(e.type!=='input'||t.tagName==='SELECT'){render()}else if(!was&&S.tab==='man'){const p=t.selectionStart;render();const x=document.querySelector(`[data-dk="${t.dataset.dk}"]`);if(x){x.focus();try{x.setSelectionRange(p,p)}catch(_){}}}return}
  if(t.dataset.mk){S.me[t.dataset.mk]=t.value;if(t.dataset.mk==='m')S.me.sel=null;const p=t.selectionStart;render();if(t.dataset.mk==='q'){const x=document.querySelector('[data-mk="q"]');x.focus();x.setSelectionRange(p,p)}return}
  if(t.id==='loaddata'){const fi=t.files[0];if(!fi)return;fi.text().then(x=>{try{const o=JSON.parse(x);if(!o.qrh||!o.ddg||!o.refs)throw 0;D=o;saveD();render();$('mmsg').textContent='Data file opened on this device. Check it, then upload it to GitHub.'}catch(_){$('mmsg').textContent='That is not an LOE Builder data file.'}});return}
@@ -374,6 +384,9 @@ function onInput(e){const t=e.target;const k=t.dataset.k;
 document.addEventListener('input',onInput);document.addEventListener('change',e=>{if(e.target.tagName==='SELECT'||e.target.type==='checkbox'||e.target.type==='file')onInput(e)});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;
  if(x.tab){S.tab=x.tab;render();scrollTo({top:0});return}
+ if(x.tporm){const [p,id]=x.tporm.split('|');set(p,tpoList(get(p)).filter(z=>z!==id).join(', '));if(p.startsWith('phases.'))S.phEdited=true;render();return}
+ if(x.qsadd){(D.qs=D.qs||[]).push({id:'',t:'',k:'SPO'});saveD();render();return}
+ if(x.qsrm!==undefined){D.qs.splice(+x.qsrm,1);saveD();render();return}
  if(x.save){saveLOE();return}
  if(x.chkupd){checkUpd(true);return}
  if(x.doupd){if(hasWork())saveLOE(true);save();location.replace(location.pathname+'?v='+encodeURIComponent(NEWV));return}
