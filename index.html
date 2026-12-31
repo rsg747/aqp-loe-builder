@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOE Builder (DRAFT)</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#00a862">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LOE Builder DRAFT"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="claude:search" content="A step-by-step builder for a new 747 Line Operational Evaluation (LOE). The user picks a light or heavy flight from a short list of sim-approved city pairs, then builds two situational event sets from any QRH checklist or DDG item; the page pre-fills the worksheet, phases and nine-line observable actions and checks them against the SES Build Standard. Clean white work tool with a green accent, tabs, live checks and a Word storyboard export.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#eef5f0);--mut:light-dark(#5b6067,#9fb0a6);--line:light-dark(#e3e6e8,#1f3328);--mist:light-dark(#eafaf2,#0e2418);--acc:#00a862;--warn:light-dark(#b45309,#f0a54a);--bad:light-dark(#c0262d,#ff7b7b);--card:light-dark(#ffffff,#0b1a12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.1;margin:0 0 .4em}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+textarea{min-height:76px;resize:vertical}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 14px;min-height:44px}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}.et{border-collapse:collapse;width:100%;min-width:640px}.et th,.et td{border-bottom:1px solid var(--line);padding:4px;text-align:left;vertical-align:top;font-size:14px}.et input,.et select{min-height:40px;font-size:14px}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--acc);color:#fff;padding:22px 16px 18px}
+header .w{max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(30px,4.6vw,48px);font-weight:600}
+header p{margin:0;max-width:760px;opacity:.95}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .w{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px}
+nav button{flex:none;border-radius:999px;font-size:15px;min-height:40px}
+nav button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav button .d{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--line)}
+nav button .d.ok{background:var(--acc)}
+main{max-width:1240px;margin:0 auto;padding:18px 16px 60px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.panel h2{font-size:28px}.panel>p.lead{color:var(--mut);margin-top:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:12px 0}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card);text-align:left;min-height:0}
+.card[aria-pressed=true]{border:2px solid var(--acc);background:var(--mist)}
+.card b{display:block;font-size:17px}.card small{display:block;color:var(--mut);margin-top:4px;font-size:14px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:10px 0 18px}
+.big .card{padding:20px}.big .card b{font-size:22px;font-family:'Space Grotesk',sans-serif}
+.note{background:var(--mist);border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0}
+.warn{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--acc)}
+.list{border:1px solid var(--line);border-radius:10px;max-height:340px;overflow:auto;margin-top:8px}
+.list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 12px;font-size:15px}
+.list button:hover,.list button[aria-pressed=true]{background:var(--mist)}
+.list small{color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+</style>
+<header><div class="w">
+<h1>LOE Builder <span style="font-size:.4em;vertical-align:middle;background:#c0262d;color:#fff;padding:3px 10px;border-radius:6px;letter-spacing:.08em">DRAFT</span></h1>
+<p>Pick the flight, then build each event set from a QRH checklist or a DDG item. The worksheet, phases and nine-line observable actions fill themselves in from the manuals, built to the SES Build Standard (draft). The SME reviews; no AI needed.</p>
+</div><div class="w" id="ver" style="font-size:12px;color:#e6fff2;opacity:.9;padding-top:6px"></div></header>
+<nav aria-label="Steps"><div class="w" id="tabs"></div></nav>
+<style>
+aside{position:sticky;top:64px;align-self:start}
+@media(max-width:900px){aside{position:static}}
+aside .box{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.tot{font:600 44px/1 'Space Grotesk',sans-serif}
+.chk{list-style:none;padding:0;margin:0;font-size:14px}
+.chk li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.chk li span:first-child{flex:none;width:18px;font-weight:700}
+.ln{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--card)}
+.ln .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
+.ln .hd b{font-family:'Space Grotesk',sans-serif;font-size:17px}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;border:1px solid var(--line)}
+.tag.Y{background:var(--acc);color:#fff;border-color:var(--acc)}.tag.NA{color:var(--mut)}
+.ln .f{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+@media(max-width:600px){.ln .f{grid-template-columns:minmax(0,1fr)}}
+.scs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.scs label{display:inline-flex;gap:6px;align-items:center;margin:0;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--ink);font-size:14px;min-height:36px}
+.scs input{width:auto}
+.wc{font-size:13px;color:var(--mut)}
+.prev{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;color:#111}
+.prev table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0 16px}
+.prev th,.prev td{border:1px solid #c9ced2;padding:5px 7px;text-align:left;vertical-align:top}
+.prev th{background:#eafaf2}
+.prev h2{font-size:22px;margin-top:18px}.prev h3{font-size:17px;margin-top:14px}
+</style>
+<main>
+<section class="panel" id="panel" aria-live="polite"></section>
+<aside>
+<div class="box"><div style="font-size:14px;color:var(--mut)">Total difficulty</div><div class="tot" id="tot">0</div><div id="totnote" style="font-size:14px"></div></div>
+<div class="box"><h3 style="font-size:17px">Checks</h3><ul class="chk" id="checks"></ul></div>
+</aside>
+</main>
+<script>
+{
+let D=null; let S=null;
+const KEY='loe-builder-draft-v1';const DKEY='loe-builder-data-edits-v1';
+const PH=['Ground','Takeoff','Climb','Cruise','Descent','Approach','Landing','After Landing'];
+const PDEF={Ground:['SOP','COM','1.1, 1.2.3, 1.3, 1.4'],Takeoff:['FPM','SOP','2.1'],Climb:['FPA','SOP','3.1'],Cruise:['SOP','SA','4.1, 4.1.1, 4.1.4'],Descent:['FPA','WM','5.1.1'],Approach:['FPM','SOP','6.5'],Landing:['FPM','SA','7.1'],'After Landing':['SOP','COM','8.1.1, 8.1.2, 8.1.5']};
+const BEH={1:[['SA 14.1.7.1','Accurately identify and assess the state of the aircraft and its systems']],
+2:[['SA 14.1.7.2','Accurately identify and assess the airplane’s vertical and lateral position and the anticipated flight path'],['SOP 14.1.1.2','Follows SOPs unless a higher degree of safety dictates an appropriate deviation'],['WM 14.1.8.2','Plan, prioritize, and schedule tasks and manage time efficiently']],
+3:[['SOP 14.1.1.3','Identifies and follows all operating instructions in a timely manner'],['L/T 14.1.5.3','Use initiative and give direction when appropriate']],
+4:[['PS/DM 14.1.6.1','Seek accurate and adequate information from appropriate sources']],
+5:[['PS/DM 14.1.6.7','Identify and consider viable solutions'],['SA 14.1.7.6','Proactively anticipate what could happen, plan, and stay ahead of the situation']],
+6:[['PS/DM 14.1.6.4','Prioritize safety while working through problems']],
+7:[['PS/DM 14.1.6.5','Set priorities appropriately and be timely in making decisions']],
+8:[['COM 14.1.2.3','Be clear, accurate, and concise'],['COM 14.1.2.2','Consider and select what, when, how, and with whom to communicate']],
+9:[['PS/DM 14.1.6.8','Monitor, review, and adapt as needed'],['WM 14.1.8.5','Review, monitor, and cross-check actions']]};
+const STEPN=['','Recognize','Stabilize','Organize','Facts','Options','Risk & Benefits','Decide','Execute','Check'];
+const DUTY=['PF/PM','PF','PM','CA','FO','CA/FO'];
+const TABS=[['start','1 Start'],['flight','2 Flight'],['defer','3 Deferral'],['s0','4 SES 1'],['s1','5 SES 2'],['phases','6 Phases'],['out','7 Review and export'],['man','8 Manuals']];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const words=s=>String(s||'').trim().split(/\s+/).filter(Boolean).length;
+const $=id=>document.getElementById(id);
+function blank(){return {tab:'start',loe:{id:'',sme:'',date:'',fleet:'Both (-400 and 747-8 SIM 4)'},cls:'',fid:'',f:null,defer:{fleet:'400',n:'',t:'',none:false,q:'',kind:''},ses:[null,null],q:['',''],qf:['400','400'],src:['qrh','qrh'],ph:['Cruise','Cruise'],un:['',''],pend:[null,null],phases:null,phEdited:false};}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} window.claude?.hot?.snapshot?.(()=>S);}
+function get(p){return p.split('.').reduce((o,k)=>o==null?o:o[k],S)}
+function set(p,v){const ks=p.split('.');let o=S;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=v}
+function line(n,code,lf,duty){const b=BEH[n].find(x=>x[0]===code)||BEH[n][0];return {n,step:STEPN[n],code:b[0],beh:b[1],duty:duty||'',lf:lf||'',na:false,naWhy:'',sc:[],harm:false}}
+const W=(t,n)=>{const w=String(t||'').split(/\s+/).filter(Boolean);return w.length>n?w.slice(0,n).join(' ')+'…':w.join(' ')};
+function units(title){const m=title.match(/^(.*?)\s((?:[0-9A-Z/\-]+,\s)+[0-9A-Z/\-]+)(\s.*)?$/);if(!m)return null;return {base:m[1],list:m[2].split(/,\s/),rest:m[3]||''}}
+function stab(phase){return phase==='Ground'?['WM 14.1.8.2','Holds and sets priorities before continuing','CA']:phase==='Takeoff'?['SOP 14.1.1.2','Follows the takeoff SOP; no unplanned deviation','PF']:['SA 14.1.7.2','Knows position and altitude while PM runs the checklist','PF']}
+function mk(n,lf,duty,code){const l=line(n,code,lf,duty);return l}
+function genQRH(fleet,title,unit,phase){const v=D.qrh[fleet][title];const u=units(title);const msg=u&&unit?`${u.base} ${unit}${u.rest}`:title;
+ const p=`QRH ${v.page}${fleet==='8'?' (747-8)':''}`;const nr=!!v.nearest;const land=(S.f?.land||[]).join(', ')||'per the flight';
+ const st=stab(phase);const L=[mk(1,W(`Calls ${msg}`,12),'PF/PM'),mk(2,st[1],st[2],st[0]),mk(3,W(`Runs ${title} (${p}) to completion`,12),'PM'),
+  mk(4,v.cond?W(`States the cause: ${v.cond.replace(/\.$/,'')}`,12):'States what the message means','CA/FO'),
+  mk(5,nr?'Names the nearest suitable airports':'Compares continuing, returning and diverting','CA'),
+  mk(6,v.inop||v.ldg?'Names the inoperative items and landing factors':'Weighs the risk of continuing','CA/FO'),
+  mk(7,nr?'Captain picks the nearest suitable airport and says why':'Captain states the plan and why','CA'),
+  mk(8,'Tells ATC and Dispatch the problem and the plan','PM'),
+  mk(9,v.ldg?'Checks non-normal landing distance; adapts the plan':'Watches for further problems; adapts the plan','PF/PM')];
+ const sc=[[`Recognizes ${msg}`,1],[`Completes ${title} (${p})`,3],[nr?'Plans to land at the nearest suitable airport':'Decides how to continue with a reason',7]];if(v.ldg)sc.push(['Checks landing distance for the non-normal configuration',9]);
+ sc.forEach(([t,n],j)=>{L[n-1].sc=[j+1];L[n-1].harm=true});
+ const o={src:'qrh',fleet,key:title,unit:unit||'',name:msg,phase,trigger:`${msg} shows.`,
+  focus:`The crew will recognize ${msg}, complete the checklist (${p})${nr?' and plan to land at the nearest suitable airport':' and decide whether to continue, return or divert'}.`,
+  flow:`${msg} shows during ${phase.toLowerCase()}.${v.cond?' Condition: '+v.cond:''}${v.obj?' Objective: '+v.obj:''} The crew runs the checklist (${p}).${nr?' The checklist says plan to land at the nearest suitable airport.':''} Landing options for this flight: ${land}.${v.ldg?' Non-normal configuration landing distance check.':''} Dispatch and ATC are neutral.`,
+  cond:'',tpo:`${PDEF[phase][2]}, 9.2.1, 10.1.2`,threat:'Unanticipated',crit:String(v.page).startsWith('0.')?'No Time - Contingency Plan':'Time - FOR-DEC',sol:nr?'Rule-Based':'Knowledge-Based',diff:nr?4:3,
+  sc:sc.map(x=>x[0]),pnotes:{},lines:L,ref:{title:`${title} (${p})`,cond:v.cond||'',obj:v.obj||'',steps:v.steps||[],nearest:nr,ldg:!!v.ldg,parsed:!!v.cond},reviewed:false};o.mref=mrefs(o);return o}
+function genDDG(fleet,n){const e=D.ddg[fleet].find(x=>x.n===n);const parts=e.t.split(' › ');const sh=parts.slice(-2).join(' – ').replace(/\s*\(Notify Dispatch\)/g,'');
+ const L=[mk(1,W(`Sees the deferral; reads DDG ${n}`,12),'CA/FO'),mk(2,'Holds the departure until the release is confirmed','CA','WM 14.1.8.2'),
+  mk(3,e.ops?'Completes the DDG (O) procedure':'Applies the DDG provisos','CA/FO'),mk(4,e.note?'Reads the Operations Note and provisos':'Reads the provisos and limits','CA/FO'),
+  mk(5,'Asks Dispatch whether the route and performance still work','CA'),mk(6,'Names the limits this deferral puts on the flight','CA/FO'),
+  mk(7,'Captain accepts the aircraft and release and says why','CA'),mk(8,'Confirms the release with Dispatch','CA'),mk(9,'Checks the (O) setup before departure','CA/FO')];
+ const sc=[['Identifies the deferral and the DDG item',1]];if(e.ops)sc.push(['Completes the DDG (O) procedure',3]);sc.push(['Applies the provisos and Operations Note',4],['Accepts the aircraft and release with a reason',7]);
+ sc.forEach(([t,k],j)=>{L[k-1].sc=[j+1];L[k-1].harm=true});
+ S.defer={...S.defer,fleet,n,t:e.t,none:false};
+ const o={src:'ddg',fleet,key:n,name:`${sh} deferred at the gate`,phase:'Ground',trigger:`Maintenance defers ${sh} under DDG ${n}.`,
+  focus:`The crew will apply DDG ${n}, complete the (O) procedure and confirm the effect on the flight with Dispatch.`,
+  flow:`At the gate, Maintenance defers ${sh} (DDG ${n}).${e.prov?' Provisos: '+e.prov:''}${e.ops?' (O): '+e.ops:''}${e.note?' Operations Note: '+e.note:''} Dispatch amends the release if the route or performance changes.`,
+  cond:'',tpo:'1.1, 1.2.3, 1.3, 1.4',threat:'Latent',crit:'Time - FOR-DEC',sol:'Rule-Based',diff:2,sc:sc.map(x=>x[0]),pnotes:{},lines:L,
+  ref:{title:`DDG ${n} – ${e.t}`,cond:e.prov||'',obj:'',steps:e.ops?[e.ops]:[],note:e.note||'',parsed:!!e.body},reviewed:false};o.mref=mrefs(o);return o}
+const MAN=id=>{const m=(D.refs?.manuals||[]).find(x=>x.id===id);return m?`${m.name} ${m.rev}`:id};
+const WHEN={inflight:'Every in-flight SES',gate:'Every gate deferral SES',nearest:'Checklist says land at nearest suitable',ldg:'Checklist calls for landing distance',heavy:'Heavy flight',etops:'ETOPS flight'};
+function mrefs(o){const R=D.refs;if(!R)return '';const out=[];const add=(id,t)=>{if(t){const x=`${MAN(id)}: ${t}`;if(!out.includes(x))out.push(x)}};
+ let row,flags={heavy:S.cls==='heavy',etops:!!S.f?.etops};
+ if(o.src==='qrh'){const v=D.qrh[o.fleet][o.key]||{};add(o.fleet==='8'?'qrh8':'qrh400',`${o.key}, page ${v.page}`);row=R.chapters.find(c=>c.n===String(v.page).split('.')[0]);Object.assign(flags,{inflight:true,nearest:!!v.nearest,ldg:!!v.ldg})}
+ else if(o.src==='ddg'){add(o.fleet==='8'?'ddg8':'ddg400',`DDG ${o.key}`);const a=R.ata.find(z=>z.ata===o.key.split('-')[0]);row=a&&R.chapters.find(c=>c.n===a.ch);flags.gate=true;flags.heavy=false;flags.etops=false}
+ if(row){add(o.fleet==='8'?'fcom2_8':'fcom2_400',row.fcom2&&`Chapter ${row.fcom2}`);add('fcom1',row.fcom1);if(o.src==='qrh')add('fcom1',row.sp);if(o.src==='qrh')add('fctm',row.fctm)}
+ R.rules.forEach(r=>{if(flags[r.when])add(r.man,r.ref)});return out.join('\n')}
+function blankSES(){const L=[1,2,3,4,5,6,7,8,9].map(n=>line(n));return {src:'blank',name:'',phase:'Cruise',trigger:'',focus:'',flow:'',cond:'',tpo:'',threat:'Unanticipated',crit:'Time - FOR-DEC',sol:'Knowledge-Based',diff:3,sc:['',''],pnotes:{},lines:L,reviewed:false}}
+const yOf=l=>l.na?'N/A':(l.sc.length&&l.harm?'Y':'N');
+function buildPhases(){const f=S.f;if(!f)return;const heavy=S.cls==='heavy';
+ const d=S.defer;const dtxt=!d.n?'No deferrals.':d.kind==='paper'?`The aircraft arrives with DDG ${d.n} (${d.t}) already deferred; it is on the release and paperwork. Crew reviews the provisos, (O) procedure and Operations Note before departure.`:`Deferral at the gate: DDG ${d.n} (${d.t}) (SES 1). Crew completes the (O) procedure and confirms the release with Dispatch.`;
+ const base={Ground:[`The crew will prepare the ${heavy?'heavy':'light'} departure from ${f.orig}.`,`${f.status}. OFP, ATIS and clearance. ZFW about ${f.zfw} t, takeoff fuel about ${f.tof} t, takeoff weight about ${f.tow} t [PE to verify]. ${dtxt} Taxi to the departure runway.`],
+ Takeoff:[`The crew will fly the departure from ${f.orig}.`,`${f.dep}. Tower clears ${f.cs.split('(')[1]?.replace(')','')||f.cs} for takeoff.`],
+ Climb:['The crew will fly the SID and climb to cruise.',/^F?\d{3}$/.test(String(f.fl))?`Climb on the SID to FL${String(f.fl).replace(/^F/,'')}.`:`Climb on the SID to cruise (${f.fl}).`],
+ Cruise:['The crew will manage the cruise.','Level at cruise. Fuel and weather checks.'],
+ Descent:['The crew will plan and fly the descent and arrival.',`Descent and arrival: ${f.arr}.`],
+ Approach:['The crew will fly a stabilized approach.',`${f.arr}. Stable at 1,000 ft or go around.`],
+ Landing:['The crew will land in the touchdown zone.','Landing and rollout.'],
+ 'After Landing':['The crew will taxi in and complete the paperwork.','Taxi to parking; log entries.']};
+ S.phases=PH.map(p=>{const fl=[base[p][1]];S.ses.forEach((s,i)=>{if(!s)return;if(s.phase===p)fl.push(`SES ${i+1} (${s.name}) starts here: ${s.trigger||s.flow.split('. ')[0]+'.'}`);if(s.pnotes&&s.pnotes[p])fl.push(s.pnotes[p]);});
+  return {name:p,focus:base[p][0],flow:fl.join(' '),prim:PDEF[p][0],sec:PDEF[p][1],tpo:PDEF[p][2],cond:p==='Ground'?f.wx.split('. ')[0]:'',diff:1}});
+ S.phEdited=false}
+function checks(){const c=[];const add=(ok,t,w)=>c.push([ok?'ok':(w?'warn':'bad'),t]);
+ add(!!S.loe.id,'LOE ID entered');
+ add(!!S.f,'Flight chosen');
+ if(S.f) add(S.f.land.every(a=>D.simdb.includes(a)),'Every landing airport is in all sims');
+ add(S.defer.none||!!S.defer.n,'Deferral chosen (or none)');
+ S.ses.forEach((s,i)=>{const n=`SES ${i+1}`;if(!s){add(false,`${n} chosen`);return}
+  add(s.name&&s.focus&&s.flow,`${n}: name, focus and flow filled in`);
+  const lf=s.lines.filter(l=>!l.na);add(lf.every(l=>l.lf&&words(l.lf)<=12),`${n}: every line has a look-for of 12 words or fewer`);
+  add(s.lines.filter(l=>l.na).every(l=>l.naWhy),`${n}: every N/A says why`);
+  add(s.lines.every(l=>l.duty||l.na),`${n}: every line has a crew/duty`);
+  const used=new Set(s.lines.flatMap(l=>l.sc));add(s.sc.every((t,j)=>t&&used.has(j+1)),`${n}: every success criterion is written and names a line`);
+  add(s.lines.some(l=>yOf(l)==='Y'),`${n}: at least one Y`);
+  add(s.lines.every(l=>!/^(FPM|FPA)/.test(l.code)),`${n}: no Handling or Automation (field 16)`);
+  add(s.src==='blank'||s.reviewed,`${n}: SME reviewed against the source`);
+ });
+ if(S.ses[0]&&S.ses[1]) add(PH.indexOf(S.ses[0].phase)<=PH.indexOf(S.ses[1].phase),'SES 1 comes before SES 2');
+ const t=total();add(t>=22&&t<=28,`Total difficulty ${t} is in the 22–28 range (pending AQP)`,true);
+ return c}
+function total(){return (S.phases||[]).reduce((a,p)=>a+(+p.diff||0),0)+S.ses.reduce((a,s)=>a+(s?+s.diff||0:0),0)}
+function tabDone(k){if(k==='start')return !!S.loe.id;if(k==='flight')return !!S.f;if(k==='defer')return S.defer.none||!!S.defer.n;if(k==='s0'||k==='s1'){const s=S.ses[+k[1]];return !!s&&s.lines.every(l=>l.na?l.naWhy:l.lf&&l.duty)}if(k==='phases')return !!S.phases;return false}
+function side(){const ul=$('checks');const c=checks();ul.innerHTML=c.map(([k,t])=>`<li class="${k}"><span>${k==='ok'?'✓':k==='warn'?'!':'✗'}</span><span>${esc(t)}</span></li>`).join('');
+ const t=total();$('tot').textContent=t;$('totnote').innerHTML=t?(t>=22&&t<=28?'<span class="ok">Inside 22–28</span>':'<span class="warn">Outside 22–28</span>'):'Pick a flight and two SES';
+ $('tabs').innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><span class="d ${tabDone(k)?'ok':''}"></span>${n}</button>`).join('')}
+function opt(v,arr,lab){return arr.map(x=>`<option value="${esc(x)}" ${x==v?'selected':''}>${esc(lab?lab(x):x)}</option>`).join('')}
+function fld(p,l,type){const v=get(p)??'';return `<div><label for="f-${p}">${esc(l)}</label>`+(type==='ta'?`<textarea id="f-${p}" data-k="${p}">${esc(v)}</textarea>`:`<input id="f-${p}" data-k="${p}" value="${esc(v)}">`)+'</div>'}
+const V={
+start(){return `<h2>Start a new LOE</h2><p class="lead">Name it, then work through the tabs. Your work saves in this browser as you type; use Save draft on the last tab to keep a copy.</p>
+<div class="grid2">${fld('loe.id','LOE ID (for example CQLOE.1_K)')}${fld('loe.sme','SME (builder)')}${fld('loe.date','Date')}
+<div><label for="f-fleet">Versions</label><select id="f-fleet" data-k="loe.fleet">${opt(S.loe.fleet,['Both (-400 and 747-8 SIM 4)','747-400 only','747-8 SIM 4 only'])}</select></div></div>
+<div class="note">How this works: one question picks the flight. Each SES starts from a QRH checklist (in flight) or a DDG item (at the gate) and is filled in from that source, on the nine standard RSO FOR-DEC lines. Y is set by two questions on each line, never by opinion. The checks on the right must all be green before review.</div>
+<div class="btns"><button class="go" data-tab="flight">Next: pick the flight</button></div>`},
+flight(){const fl=D.flights.filter(f=>f.cls===S.cls);
+ return `<h2>Which kind of flight?</h2><p class="lead">This picks the city pair from flights already built and checked against the sim databases.</p>
+<div class="big"><button class="card" data-cls="light" aria-pressed="${S.cls==='light'}"><b>Light weight</b><small>Short sector, lighter takeoff weight</small></button><button class="card" data-cls="heavy" aria-pressed="${S.cls==='heavy'}"><b>Heavy or long</b><small>Heavy takeoff weight or a long sector that ends in a divert or return</small></button></div>
+${S.cls?`<h3>Pick the city pair</h3><div class="cards">${fl.map(f=>`<button class="card" data-fid="${f.id}" aria-pressed="${S.fid===f.id}"><b>${esc(f.label)}</b><small>Takeoff about ${f.tow} t · lands at ${esc(f.land.join(' or '))}</small><small>From LOE ${f.id}</small></button>`).join('')}</div>`:''}
+${S.f?`<div class="note">${esc(S.f.note)} Weights are from the LOE ${S.fid} draft and must be confirmed by PE for every new LOE.</div>
+<div class="grid2">${fld('f.cs','Flight number')}${fld('f.dep','Departure')}${fld('f.arr','Arrival')}${fld('f.fl','Cruise level')}${fld('f.status','Aircraft status and stand')}${fld('f.zfw','ZFW (t) [PE]')}${fld('f.tof','Takeoff fuel (t) [PE]')}${fld('f.tow','Takeoff weight (t) [PE]')}</div>
+<label style="color:var(--ink);display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-k="f.etops" ${S.f.etops?'checked':''} style="width:auto">ETOPS flight (adds the FOM ETOPS diversion reference)</label>${fld('f.route','Route','ta')}${fld('f.wx','Weather','ta')}
+<div class="btns"><button class="go" data-tab="defer">Next: deferral</button></div>`:''}`},
+defer(){const d=S.defer;const L=D.ddg[d.fleet];const q=d.q.toLowerCase().trim();
+ const hits=q?L.filter(x=>(x.n+' '+x.t).toLowerCase().includes(q)).slice(0,60):[];
+ const K=d.kind||(d.none?'none':'');
+ return `<h2>Deferral</h2><p class="lead">Is there a deferral on this flight, and when does the crew find out about it?</p>
+<div class="big"><button class="card" data-dkind="none" aria-pressed="${K==='none'}"><b>No deferral</b><small>Clean aircraft</small></button>
+<button class="card" data-dkind="paper" aria-pressed="${K==='paper'}"><b>Already on the aircraft</b><small>On the release and paperwork when the crew arrives. Reviewed in the Ground phase; not an event set.</small></button>
+<button class="card" data-dkind="gate" aria-pressed="${K==='gate'}"><b>Deferred at the gate</b><small>Maintenance defers it during preflight. This is always SES 1, built from the DDG item.</small></button></div>
+${K&&K!=='none'?`<div class="row"><select data-k="defer.fleet" aria-label="DDG" style="width:auto">${opt(d.fleet,['400','8'],x=>x==='400'?'DDG 747-400 (v22)':'DDG 747-8')}</select></div>
+<label for="f-dq">Search the DDG (number or words, for example 34-61 or FMC or demand pump)</label><input id="f-dq" data-k="defer.q" value="${esc(d.q)}" autocomplete="off">
+${d.n?`<div class="note"><b>Selected:</b> DDG ${esc(d.n)} — ${esc(d.t)}</div>`:''}
+${q?`<div class="list">${hits.length?hits.map(x=>`<button data-ddg="${esc(x.n)}" aria-pressed="${d.n===x.n}"><b>${esc(x.n)}</b> ${esc(x.t)}</button>`).join(''):'<p style="padding:10px">No match.</p>'}</div><p class="wc">${hits.length>=60?'Showing the first 60 matches. Type more to narrow.':''} Titles come from the DDG table of contents; check the item page.</p>`:''}`:''}
+<div class="btns"><button class="go" data-tab="s0">Next: SES 1</button></div>`},
+ses(i){const G=S.defer.kind==='gate'&&!!S.defer.n;if(i===0&&G&&!S.ses[0]){S.ses[0]=genDDG(S.defer.fleet,S.defer.n)}const s=S.ses[i];const q=S.q[i].toLowerCase().trim();const fq=S.qf[i];const src='qrh';const gate=i===0&&G;
+ let list='';
+ if(src==='qrh'){const Q=Object.entries(D.qrh[fq]).filter(([t,v])=>!q||(t+' '+v.chapter).toLowerCase().includes(q)).slice(0,120);
+  list=`<div class="list">${Q.map(([t,v])=>`<button data-qrh="${esc(t)}" data-i="${i}" aria-pressed="${S.pend[i]===t}"><b>${esc(t)}</b> <small>${esc(v.chapter)} · QRH ${esc(v.page)}${v.nearest?' · land at nearest suitable':''}${v.cond?'':' · condition not read, generic text'}</small></button>`).join('')}</div>`;
+  const pu=S.pend[i]&&units(S.pend[i]);
+  if(S.pend[i]) list+=`<div class="note"><b>${esc(S.pend[i])}</b>${pu?`<label for="un${i}">Which one?</label><select id="un${i}" data-k="un.${i}"><option value="">Choose</option>${opt(S.un[i],pu.list)}</select>`:''}<div class="btns"><button class="go" data-make="${i}" ${pu&&!S.un[i]?'disabled':''}>Build this SES</button></div></div>`}
+ else if(src==='ddg'){const L=D.ddg[fq].filter(x=>x.body&&(!q||(x.n+' '+x.t).toLowerCase().includes(q))).slice(0,120);
+  list=`<div class="list">${L.map(x=>`<button data-ddgses="${esc(x.n)}" data-i="${i}"><b>${esc(x.n)}</b> ${esc(x.t)}</button>`).join('')||'<p style="padding:10px">No match.</p>'}</div>`}
+ const pick=`<div class="grid2"><div><label>Manual</label><select data-k="qf.${i}">${opt(fq,['400','8'],x=>(src==='ddg'?'DDG ':'QRH ')+(x==='400'?'747-400':'747-8'))}</select></div>
+${src==='qrh'?`<div><label>Phase it starts in</label><select data-k="ph.${i}">${opt(S.ph[i],PH)}</select></div>`:''}</div>
+<label for="sq${i}">Search ${src==='ddg'?'the DDG (number or words)':'the QRH (message or chapter, for example HYD or GEAR)'}</label><input id="sq${i}" data-k="q.${i}" value="${esc(S.q[i])}" autocomplete="off">${list}
+<div class="btns"><button data-blank="${i}">Start a blank SES instead</button></div>${i===0?'<p class="wc">A gate event is always SES 1: choose Deferred at the gate on the Deferral tab and SES 1 is built from it.</p>':''}`;
+ if(!s) return `<h2>SES ${i+1}</h2><p class="lead">${i===0?'No gate deferral was picked, so SES 1 is an in-flight event. ':''}Pick the QRH checklist. The SES is built from it; the SME then reviews it.</p>${pick}`;
+ const P=`ses.${i}`;const r=s.ref;
+ return `<h2>SES ${i+1}: ${esc(s.name||'New SES')}</h2>
+${r?`<div class="note"><b>Built from ${esc(r.title)}.</b> ${r.parsed?'':'<span class="warn">The source text was not read for this item, so the text is generic. </span>'}SME review is required: check every line against the source below.
+<details><summary style="cursor:pointer;min-height:40px;padding-top:8px">Source text</summary>${r.cond?`<p><b>${s.src==='ddg'?'Provisos':'Condition'}:</b> ${esc(r.cond)}</p>`:''}${r.obj?`<p><b>Objective:</b> ${esc(r.obj)}</p>`:''}${r.steps.length?`<p><b>${s.src==='ddg'?'(O) procedure':'Key items read'}:</b> ${r.steps.map(esc).join('; ')}</p>`:''}${r.note?`<p><b>Operations Note:</b> ${esc(r.note)}</p>`:''}<p class="wc">Read from the Comply copy; the manual is the authority.</p></details>
+<label style="color:var(--ink);display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-k="${P}.reviewed" ${s.reviewed?'checked':''} style="width:auto">SME reviewed every line against the source</label>
+<div class="row"><button data-regen="${i}">Rebuild from the source</button><span class="wc">Replaces your edits to this SES.</span></div></div>`:''}
+${gate?`<div class="note">This SES comes from the gate deferral (DDG ${esc(S.defer.n)}). To change it, pick a different item or option on the <button data-tab="defer" style="min-height:36px">Deferral</button> tab.</div>`:`<details><summary style="cursor:pointer;min-height:44px;padding:10px 0">Pick a different event</summary>${pick}</details>`}
+<div class="grid2">${fld(P+'.name','Event set name')}<div><label>Starts in phase</label><select data-k="${P}.phase">${opt(s.phase,PH)}</select></div>
+<div><label>Difficulty (Difficulty Table)</label><select data-k="${P}.diff">${opt(s.diff,[1,2,3,4,5])}</select></div>${fld(P+'.tpo','TPO/SPO')}
+<div><label>Threat type</label><select data-k="${P}.threat">${opt(s.threat,['Anticipated','Unanticipated','Latent'])}</select></div>
+<div><label>Criticality</label><select data-k="${P}.crit">${opt(s.crit,['No Time - Contingency Plan','Time - FOR-DEC'])}</select></div>
+<div><label>Solution strategy</label><select data-k="${P}.sol">${opt(s.sol,['Rule-Based','Knowledge-Based'])}</select></div>${fld(P+'.trigger','Trigger')}</div>
+${fld(P+'.focus','SES focus (what the crew will do)','ta')}${fld(P+'.flow','SES flow','ta')}${fld(P+'.cond','Conditions (weather, weight, position when it starts)','ta')}${fld(P+'.mref','Manual references (filled from the Manuals tab; SME checks each against the current revision)','ta')}
+<h3 style="margin-top:18px">Success criteria</h3><p class="wc">Number what must happen for the objective to be met. Then tick each line a criterion names.</p>
+${s.sc.map((t,j)=>`<div class="row" style="margin:6px 0"><b style="width:46px">SC ${j+1}</b><input data-k="${P}.sc.${j}" value="${esc(t)}" style="flex:1"><button data-delsc="${i}.${j}" aria-label="Remove SC ${j+1}">Remove</button></div>`).join('')}
+<button data-addsc="${i}">Add a success criterion</button>
+<h3 style="margin-top:18px">Observable pilot actions</h3><p class="wc">Y needs both: a success criterion names the line, and a miss could cause loss of life or damage equipment (field 18). Handling and Automation are not in this list on purpose (field 16).</p>
+${s.lines.map((l,k)=>{const y=yOf(l);const LP=`${P}.lines.${k}`;return `<div class="ln"><div class="hd"><b>${l.n} ${esc(l.step)}</b><span class="tag ${y==='N/A'?'NA':y}">${y}${y==='Y'?' (SC '+l.sc.join(', ')+')':''}</span></div>
+<div class="f"><div><label>Behavior (I/E AQP Manual)</label><select data-beh="${LP}">${BEH[l.n].map(b=>`<option value="${b[0]}" ${b[0]===l.code?'selected':''}>${esc(b[1])}</option>`).join('')}</select></div>
+<div><label>Code / marker</label><input value="${esc(l.code)}" readonly></div><div><label>Crew/Duty</label><select data-k="${LP}.duty"><option value="">Choose</option>${opt(l.duty,DUTY)}</select></div></div>
+${l.na?fld(LP+'.naWhy','N/A: why this step cannot happen'):`<label for="f-${LP}.lf">Look for <span class="wc" id="wc-${LP}">(${words(l.lf)}/12 words)</span></label><input id="f-${LP}.lf" data-k="${LP}.lf" value="${esc(l.lf)}" placeholder="What the instructor sees or hears">`}
+<div class="scs">${s.sc.map((t,j)=>`<label><input type="checkbox" data-sc="${LP}" value="${j+1}" ${l.sc.includes(j+1)?'checked':''}>SC ${j+1}</label>`).join('')}
+<label><input type="checkbox" data-k="${LP}.harm" ${l.harm?'checked':''}>A miss could cause loss of life or damage</label>
+<label><input type="checkbox" data-k="${LP}.na" ${l.na?'checked':''}>N/A</label></div></div>`}).join('')}
+<div class="btns"><button class="go" data-tab="${i?'phases':'s1'}">Next: ${i?'phases':'SES 2'}</button></div>`},
+s0(){return V.ses(0)},s1(){return V.ses(1)},
+phases(){if(!S.f)return `<h2>Phases</h2><p class="lead">Pick a flight first.</p>`;if(!S.phases)buildPhases();
+ return `<h2>Phases of flight</h2><p class="lead">Filled in from the flight, the deferral and the two SES. Handling and Automation items moved out of the SES are written into their phases here. Rate each phase with the Difficulty Table: a normal phase is 1.</p>
+<div class="btns"><button data-rebuild="1">Rebuild phases from my choices</button>${S.phEdited?'<span class="warn">Rebuilding replaces your phase edits.</span>':''}</div>
+${S.phases.map((p,k)=>`<div class="ln"><div class="hd"><b>${k+1} ${esc(p.name)}</b><span class="row"><label style="margin:0">Difficulty</label><select data-k="phases.${k}.diff" style="width:auto">${opt(p.diff,[1,2,3,4,5])}</select></span></div>
+${fld(`phases.${k}.focus`,'Phase focus')}${fld(`phases.${k}.flow`,'Event set flow','ta')}
+<div class="grid2">${fld(`phases.${k}.prim`,'Primary TEM competency')}${fld(`phases.${k}.sec`,'Secondary TEM competency')}${fld(`phases.${k}.tpo`,'TPO/SPO')}${fld(`phases.${k}.cond`,'Conditions')}</div></div>`).join('')}
+<div class="btns"><button class="go" data-tab="out">Next: review and export</button></div>`},
+out(){const c=checks();const bad=c.filter(x=>x[0]==='bad').length;
+ return `<h2>Review and export</h2><p class="lead">${bad?`<span class="bad">${bad} check${bad>1?'s':''} still red.</span> Fix them before review.`:'<span class="ok">All required checks pass.</span> Download the storyboard for the second-SME review.'}</p>
+<div class="btns"><button class="go" data-dl="doc" hidden>Download storyboard (.doc)</button><button data-dl="json" hidden>Save draft (.json)</button><button data-copy="1">Copy storyboard text</button>
+<label class="card" style="display:inline-flex;align-items:center;margin:0;min-height:44px;padding:8px 14px;color:var(--ink)">Open a saved draft<input type="file" accept=".json" id="loadf" style="display:none"></label><button data-reset="1">Start over</button></div><p id="msg" class="wc"></p>
+<div class="prev" id="prev">${preview()}</div>`}};
+V.man=function(){const R=D.refs;const ed=dataEdited();const ms=R.manuals.map(m=>m.id);
+ const inp=(p,v,w)=>`<input data-dk="${p}" value="${esc(v)}" style="${w?'width:'+w:''}">`;
+ const it=S.me||(S.me={m:'qrh400',q:'',sel:null});
+ const list=it.m.startsWith('qrh')?Object.keys(D.qrh[it.m.slice(3)]).map(k=>({k,t:k+' · '+D.qrh[it.m.slice(3)][k].page})):D.ddg[it.m.slice(3)].map((x,i)=>({k:String(i),t:x.n+' '+x.t}));
+ const q=it.q.toLowerCase().trim();const hits=q?list.filter(x=>x.t.toLowerCase().includes(q)).slice(0,40):[];
+ let form='';if(it.sel!==null){const f=it.m.slice(3);
+  if(it.m.startsWith('qrh')){const v=D.qrh[f][it.sel];if(v)form=`<div class="ln"><div class="hd"><b>${esc(it.sel)}</b><button data-mdel="1">Delete this checklist</button></div>
+<div class="grid2"><div><label>Page</label>${inp(`qrh.${f}.${it.sel}.page`,v.page)}</div><div><label>Chapter</label>${inp(`qrh.${f}.${it.sel}.chapter`,v.chapter)}</div></div>
+<label>Condition</label><textarea data-dk="qrh.${f}.${it.sel}.cond">${esc(v.cond||'')}</textarea><label>Objective</label><textarea data-dk="qrh.${f}.${it.sel}.obj">${esc(v.obj||'')}</textarea>
+<label style="color:var(--ink);display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-dk="qrh.${f}.${it.sel}.nearest" ${v.nearest?'checked':''} style="width:auto">Says plan to land at the nearest suitable airport</label>
+<label style="color:var(--ink);display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-dk="qrh.${f}.${it.sel}.ldg" ${v.ldg?'checked':''} style="width:auto">Calls for a non-normal landing distance check</label></div>`}
+  else{const v=D.ddg[f][+it.sel];if(v)form=`<div class="ln"><div class="hd"><b>DDG ${esc(v.n)}</b><button data-mdel="1">Delete this item</button></div>
+<div class="grid2"><div><label>DDG number</label>${inp(`ddg.${f}.${it.sel}.n`,v.n)}</div><div><label>Title (use › between levels)</label>${inp(`ddg.${f}.${it.sel}.t`,v.t)}</div></div>
+<label>Provisos</label><textarea data-dk="ddg.${f}.${it.sel}.prov">${esc(v.prov||'')}</textarea><label>(O) procedure</label><textarea data-dk="ddg.${f}.${it.sel}.ops">${esc(v.ops||'')}</textarea><label>Operations Note</label><textarea data-dk="ddg.${f}.${it.sel}.note">${esc(v.note||'')}</textarea></div>`}}
+ return `<h2>Manuals</h2><p class="lead">Everything the builder fills in comes from these tables. When a manual is revised, read its revision highlights, fix any row that changed here, change the revision, then download the data file and upload it to GitHub. No AI or code needed. See the job aid in the LOE Build Kit.</p>
+${ed?`<div class="note"><b>${ed==='dirty'?'You have manual edits on this device that are not downloaded yet.':'You downloaded a new data file, but GitHub still has the older one.'}</b> ${ed==='dirty'?'Download the data file, then upload':'Upload'} it to GitHub to share it with everyone. <button data-mdiscard="1">Discard my edits</button></div>`:''}
+<div class="btns"><button class="go" data-mdl="1">Download data file (data.json)</button><label class="card" style="display:inline-flex;align-items:center;margin:0;min-height:44px;padding:8px 14px;color:var(--ink)">Open a data file to check it<input type="file" accept=".json" id="loaddata" style="display:none"></label></div><p id="mmsg" class="wc"></p>
+<h3>1. Manual revisions</h3><div class="tw"><table class="et"><tr><th>Manual</th><th>Revision</th></tr>${R.manuals.map((m,i)=>`<tr><td>${inp(`refs.manuals.${i}.name`,m.name)}</td><td>${inp(`refs.manuals.${i}.rev`,m.rev)}</td></tr>`).join('')}</table></div>
+<h3>2. References by QRH chapter</h3><p class="wc">The QRH page number picks the row (page 13.5 is chapter 13). Leave a cell empty if nothing applies.</p>
+<div class="tw"><table class="et" style="min-width:1000px"><tr><th>Ch</th><th>QRH chapter</th><th>FCOM Vol 2 chapter</th><th>FCOM Vol 1 limitations</th><th>FCOM Vol 1 supplementary</th><th>FCTM</th></tr>${R.chapters.map((c,i)=>`<tr><td>${esc(c.n)}</td><td>${esc(c.name)}</td>${['fcom2','fcom1','sp','fctm'].map(k=>`<td>${inp(`refs.chapters.${i}.${k}`,c[k])}</td>`).join('')}</tr>`).join('')}</table></div>
+<h3>3. References added by situation</h3><div class="tw"><table class="et"><tr><th>When</th><th>Manual</th><th>Section and title</th><th></th></tr>${R.rules.map((r,i)=>`<tr><td><select data-dk="refs.rules.${i}.when">${opt(r.when,Object.keys(WHEN),k=>WHEN[k])}</select></td><td><select data-dk="refs.rules.${i}.man">${opt(r.man,ms,MAN)}</select></td><td>${inp(`refs.rules.${i}.ref`,r.ref)}</td><td><button data-mrm="rules.${i}" aria-label="Remove">Remove</button></td></tr>`).join('')}</table></div><button data-madd="rules">Add a reference</button>
+<details><summary style="cursor:pointer;min-height:44px;padding:10px 0;font-weight:600">4. DDG chapter (ATA) to FCOM Vol 2 chapter</summary><div class="tw"><table class="et"><tr><th>ATA (first part of the DDG number)</th><th>QRH/FCOM chapter</th><th></th></tr>${R.ata.map((a,i)=>`<tr><td>${inp(`refs.ata.${i}.ata`,a.ata)}</td><td>${inp(`refs.ata.${i}.ch`,a.ch)}</td><td><button data-mrm="ata.${i}">Remove</button></td></tr>`).join('')}</table></div><button data-madd="ata">Add a row</button></details>
+<h3>5. QRH checklists and DDG items</h3><p class="wc">Fix, add or delete an item when the QRH or DDG is revised. Copy the text from Comply.</p>
+<div class="grid2"><div><label>List</label><select data-mk="m">${opt(it.m,['qrh400','qrh8','ddg400','ddg8'],MAN)}</select></div><div><label>Search</label><input data-mk="q" value="${esc(it.q)}" autocomplete="off"></div></div>
+${q?`<div class="list">${hits.map(x=>`<button data-msel="${esc(x.k)}" aria-pressed="${it.sel===x.k}">${esc(x.t)}</button>`).join('')||'<p style="padding:10px">No match.</p>'}</div>`:''}
+<div class="btns"><button data-mnew="1">Add a new ${it.m.startsWith('qrh')?'checklist':'DDG item'}</button></div>${form}`};
+let SERVED='';function dataEdited(){const m=D.meta||{};return m.dirty?'dirty':((m.base||'')>SERVED?'pending':'')}
+function saveD(clean){try{D.meta.base=D.meta.base||D.meta.updated;D.meta.dirty=!clean;localStorage.setItem(DKEY,JSON.stringify(D))}catch(e){const m=$('mmsg');if(m)m.textContent='This device could not store the edits: download the data file now.'}}
+function setD(p,v){const ks=p.split('.');let o=D;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=v}
+function preview(){const f=S.f;if(!f)return '<p>Pick a flight to see the storyboard.</p>';const t=total();
+ const ses=S.ses.map((s,i)=>!s?'':`<h3>SES ${i+1}: ${esc(s.name)}</h3><table><tr><th>Event Set ID</th><td>${esc((S.loe.id||'LOE').replace('CQ',''))}_SES_${i+1} [coordinate with TRK]</td><th>Difficulty</th><td>${s.diff}</td></tr>
+<tr><th>SES focus</th><td colspan="3">${esc(s.focus)}</td></tr><tr><th>SES flow</th><td colspan="3">${esc(s.flow)}</td></tr><tr><th>Trigger</th><td colspan="3">${esc(s.trigger)}</td></tr>
+<tr><th>Conditions</th><td>${esc(s.cond)}</td><th>TPO/SPO</th><td>${esc(s.tpo)}</td></tr><tr><th>Threat type</th><td>${esc(s.threat)}</td><th>Criticality / strategy</th><td>${esc(s.crit)} · ${esc(s.sol)}</td></tr>
+${s.mref?`<tr><th>References</th><td colspan="3">${esc(s.mref).replace(/\n/g,'<br>')}</td></tr>`:''}<tr><th>Success criteria</th><td colspan="3">${s.sc.map((x,j)=>`SC ${j+1}: ${esc(x)}`).join('<br>')}</td></tr></table>
+<table><tr><th>Observable pilot action (look for)</th><th>Crew/Duty</th><th>TEM comp</th><th>Behavioral marker</th><th>Success criteria</th></tr>${s.lines.map(l=>{const y=yOf(l);return `<tr><td>OB ${l.n} ${esc(l.step)}: ${esc(l.beh)}. Look for: ${esc(l.na?l.naWhy:l.lf)}</td><td>${l.na?'N/A':esc(l.duty)}</td><td>${l.na?'—':esc(l.code.split(' ')[0])}</td><td>${l.na?'—':esc(l.code)}</td><td>${y}${y==='Y'?' (SC '+l.sc.join(', ')+')':''}</td></tr>`}).join('')}</table>`).join('');
+ return `<h2>${esc(S.loe.id||'New LOE')} storyboard (DRAFT)</h2><p>SME: ${esc(S.loe.sme)} · ${esc(S.loe.date)} · ${esc(S.loe.fleet)} · built with the LOE Builder to the SES Build Standard (draft)</p>
+<h3>Worksheet</h3><table><tr><th>Flight</th><td>${esc(f.cs)}</td><th>Total difficulty</th><td>${t} (recommended 22–28)</td></tr>
+<tr><th>Departure</th><td>${esc(f.dep)}</td><th>Arrival</th><td>${esc(f.arr)}</td></tr><tr><th>Route</th><td colspan="3">${esc(f.route)}</td></tr>
+<tr><th>Cruise</th><td>${esc(f.fl)}</td><th>Weights [PE to verify]</th><td>ZFW ${esc(f.zfw)} t · fuel ${esc(f.tof)} t · TOW ${esc(f.tow)} t</td></tr>
+<tr><th>Weather</th><td colspan="3">${esc(f.wx)}</td></tr><tr><th>Aircraft status</th><td colspan="3">${esc(f.status)}</td></tr>
+<tr><th>Deferral</th><td colspan="3">${S.defer.n?`DDG ${esc(S.defer.n)} — ${esc(S.defer.t)} (${S.defer.kind==='paper'?'already on the aircraft':'deferred at the gate, SES 1'})`:'None'}</td></tr>
+<tr><th>Evaluation objectives</th><td colspan="3">${S.ses.filter(Boolean).map(s=>esc(s.focus)).join('<br>')}</td></tr></table>
+<h3>Phases of flight</h3><table><tr><th>Phase</th><th>Focus and flow</th><th>Primary / secondary</th><th>TPO/SPO</th><th>Diff.</th></tr>${(S.phases||[]).map(p=>`<tr><td>${esc(p.name)}</td><td><b>${esc(p.focus)}</b><br>${esc(p.flow)}${p.cond?'<br><i>Conditions:</i> '+esc(p.cond):''}</td><td>${esc(p.prim)} / ${esc(p.sec)}</td><td>${esc(p.tpo)}</td><td>${p.diff}</td></tr>`).join('')}</table>${ses}
+<h3>Second-SME review</h3><table>${checks().map(([k,t])=>`<tr><td>${k==='ok'?'☑':'☐'}</td><td>${esc(t)}</td></tr>`).join('')}<tr><td></td><td>Builder: ________________ Date: ______ &nbsp; Second SME: ________________ Date: ______</td></tr></table>`}
+function render(){if(S.f&&!S.phases&&D)buildPhases();$('panel').innerHTML=V[S.tab]();side();save();if(S.tab==='out')dl()}
+function await_dl(){return (window.claude?.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null).then(d=>d||plainDl)}
+const plainDl={save:async({filename,data})=>{const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
+async function dl(){const d=(await (window.claude?.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null))||plainDl;document.querySelectorAll('[data-dl]').forEach(b=>{b.hidden=false;b.onclick=async()=>{const doc=b.dataset.dl==='doc';
+ const name=(S.loe.id||'New_LOE').replace(/[^\w.-]+/g,'_');
+ const data=doc?new Blob([`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial;font-size:11pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px;vertical-align:top;font-size:10pt}th{background:#eafaf2}</style></head><body>${preview()}</body></html>`],{type:'application/msword'}):new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+ try{await d.save({filename:`${name}_Storyboard_DRAFT.${doc?'doc':'json'}`,data});$('msg').textContent=d===plainDl?'Downloaded. On iPad, look in the Files app › Downloads.':'Saved.'}catch(e){$('msg').textContent='Not saved: '+(e?.message||e)}}})}
+function onInput(e){const t=e.target;const k=t.dataset.k;
+ if(t.dataset.dk){setD(t.dataset.dk,t.type==='checkbox'?t.checked:t.value);const was=!!document.querySelector('[data-mdiscard]');saveD();if(e.type!=='input'||t.tagName==='SELECT'){render()}else if(!was&&S.tab==='man'){const p=t.selectionStart;render();const x=document.querySelector(`[data-dk="${t.dataset.dk}"]`);if(x){x.focus();try{x.setSelectionRange(p,p)}catch(_){}}}return}
+ if(t.dataset.mk){S.me[t.dataset.mk]=t.value;if(t.dataset.mk==='m')S.me.sel=null;const p=t.selectionStart;render();if(t.dataset.mk==='q'){const x=document.querySelector('[data-mk="q"]');x.focus();x.setSelectionRange(p,p)}return}
+ if(t.id==='loaddata'){const fi=t.files[0];if(!fi)return;fi.text().then(x=>{try{const o=JSON.parse(x);if(!o.qrh||!o.ddg||!o.refs)throw 0;D=o;saveD();render();$('mmsg').textContent='Data file opened on this device. Check it, then upload it to GitHub.'}catch(_){$('mmsg').textContent='That is not an LOE Builder data file.'}});return}
+ if(t.dataset.sc){const l=get(t.dataset.sc);const v=+t.value;l.sc=t.checked?[...new Set([...l.sc,v])].sort():l.sc.filter(x=>x!==v);render();return}
+ if(t.dataset.beh){const l=get(t.dataset.beh);const b=BEH[l.n].find(x=>x[0]===t.value);l.code=b[0];l.beh=b[1];render();return}
+ if(t.id==='loadf'){const fi=t.files[0];if(!fi)return;fi.text().then(x=>{try{const o=JSON.parse(x);if(!o.loe||!o.ses)throw 0;S=Object.assign(blank(),o);S.tab='start';render()}catch(_){ $('msg').textContent='That file is not an LOE Builder draft.'}});return}
+ if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(/\.(diff)$/.test(k))v=+v;
+ set(k,v);if(k.startsWith('phases.'))S.phEdited=true;
+ const soft=e.type==='input'&&t.type!=='checkbox'&&!/^(defer\.q|q\.)/.test(k);
+ if(soft){const m=k.match(/(ses\.\d\.lines\.\d)\.lf$/);if(m){const w=$('wc-'+m[1]);if(w){w.textContent=`(${words(v)}/12 words)`;w.className=words(v)>12?'bad':'wc'}}side();save();const p=$('prev');if(p)p.innerHTML=preview();return}
+ if(/^(defer\.q|q\.\d)$/.test(k)){const pos=t.selectionStart;render();const n=document.querySelector(`[data-k="${k}"]`);if(n){n.focus();n.setSelectionRange(pos,pos)}return}
+ const pm=k.match(/^ses\.(\d)\.phase$/);if(pm){const sx=S.ses[+pm[1]];if(sx.src!=='blank'){const st=stab(v);const l2=sx.lines[1];const b2=BEH[2].find(z=>z[0]===st[0]);Object.assign(l2,{code:b2[0],beh:b2[1],lf:st[1],duty:st[2]});if(sx.src==='qrh')sx.tpo=`${PDEF[v][2]}, 9.2.1, 10.1.2`;}}
+ if(/^ses\.\d\.(phase|name)$/.test(k)&&!S.phEdited)S.phases=null;
+ render()}
+document.addEventListener('input',onInput);document.addEventListener('change',e=>{if(e.target.tagName==='SELECT'||e.target.type==='checkbox'||e.target.type==='file')onInput(e)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;
+ if(x.tab){S.tab=x.tab;render();scrollTo({top:0});return}
+ if(x.mdl){const o=JSON.parse(JSON.stringify(D));delete o.meta.base;delete o.meta.dirty;o.meta.updated=new Date().toISOString().slice(0,16).replace('T',' ');D.meta.base=o.meta.updated;saveD(true);render();
+  const d=(await_dl());d.then(dd=>dd.save({filename:'data.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})})).then(()=>$('mmsg').textContent='Downloaded data.json. Upload it to GitHub (replace the old one). On iPad it is in Files › Downloads.',er=>$('mmsg').textContent='Not saved: '+(er?.message||er));return}
+ if(x.mdiscard){if(b.dataset.armed){localStorage.removeItem(DKEY);location.reload()}else{b.dataset.armed=1;b.textContent='Tap again to discard'}return}
+ if(x.madd){const R=D.refs;if(x.madd==='rules')R.rules.push({when:'inflight',man:'fom',ref:''});else R.ata.push({ata:'',ch:''});saveD();render();return}
+ if(x.mrm){const [k,i]=x.mrm.split('.');D.refs[k].splice(+i,1);saveD();render();return}
+ if(x.msel){S.me.sel=x.msel;render();return}
+ if(x.mnew){const f=S.me.m.slice(3);if(S.me.m.startsWith('qrh')){let t='NEW CHECKLIST';while(D.qrh[f][t])t+=' 2';D.qrh[f][t]={page:'',chapter:'',cond:'',obj:''};S.me.sel=t;S.me.q=t;
+   const nt=prompt('Checklist title exactly as in the QRH',t);if(nt&&nt!==t&&!D.qrh[f][nt]){D.qrh[f][nt]=D.qrh[f][t];delete D.qrh[f][t];S.me.sel=nt;S.me.q=nt}}
+  else{D.ddg[f].push({n:'',t:'New item',prov:'',ops:'',note:'',body:true});S.me.sel=String(D.ddg[f].length-1);S.me.q='New item'}saveD();render();return}
+ if(x.mdel){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to delete';return}const f=S.me.m.slice(3);if(S.me.m.startsWith('qrh'))delete D.qrh[f][S.me.sel];else D.ddg[f].splice(+S.me.sel,1);S.me.sel=null;saveD();render();return}
+ if(x.cls){S.cls=x.cls;S.fid='';S.f=null;S.phases=null;render();return}
+ if(x.fid){S.fid=x.fid;S.f=JSON.parse(JSON.stringify(D.flights.find(f=>f.id===x.fid)));S.phases=null;render();return}
+ if(x.dkind){const d=S.defer;d.kind=x.dkind;d.none=x.dkind==='none';if(d.none){d.n='';d.t=''}
+  if(x.dkind!=='gate'&&S.ses[0]&&S.ses[0].src==='ddg')S.ses[0]=null;
+  if(x.dkind==='gate'&&d.n&&!(S.ses[0]&&S.ses[0].src==='ddg')){const old=S.ses[0];if(old&&!S.ses[1])S.ses[1]=old;S.ses[0]=genDDG(d.fleet,d.n);S.src[0]='ddg'}
+  S.phases=null;render();return}
+ if(x.ddg){const it=D.ddg[S.defer.fleet].find(y=>y.n===x.ddg);S.defer.n=it.n;S.defer.t=it.t;S.defer.none=false;
+  if(S.defer.kind==='gate'){const old=S.ses[0];if(old&&old.src!=='ddg'&&!S.ses[1])S.ses[1]=old;S.ses[0]=genDDG(S.defer.fleet,x.ddg);S.src[0]='ddg'}
+  S.phases=null;render();return}
+ if(x.srcpick){const [i,v]=x.srcpick.split('.');S.src[+i]=v;S.q[+i]='';S.pend[+i]=null;render();return}
+ if(x.qrh){const i=+x.i;S.pend[i]=x.qrh;S.un[i]='';if(!units(x.qrh)){S.ses[i]=genQRH(S.qf[i],x.qrh,'',S.ph[i]);S.pend[i]=null;S.phases=null}render();return}
+ if(x.make!==undefined){const i=+x.make;S.ses[i]=genQRH(S.qf[i],S.pend[i],S.un[i],S.ph[i]);S.pend[i]=null;S.phases=null;render();return}
+ if(x.ddgses){const i=+x.i;S.ses[i]=genDDG(S.qf[i],x.ddgses);S.phases=null;render();return}
+ if(x.regen!==undefined){const i=+x.regen;const s=S.ses[i];if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to rebuild';return}
+  S.ses[i]=s.src==='ddg'?genDDG(s.fleet,s.key):s.src==='qrh'?genQRH(s.fleet,s.key,s.unit,s.phase):s;S.phases=null;render();return}
+ if(x.blank!==undefined){S.ses[+x.blank]=blankSES();S.phases=null;render();return}
+ if(x.addsc!==undefined){S.ses[+x.addsc].sc.push('');render();return}
+ if(x.delsc){const [i,j]=x.delsc.split('.').map(Number);const s=S.ses[i];s.sc.splice(j,1);s.lines.forEach(l=>{l.sc=l.sc.filter(v=>v!==j+1).map(v=>v>j+1?v-1:v)});render();return}
+ if(x.rebuild){buildPhases();render();return}
+ if(x.copy){const tmp=document.createElement('div');tmp.innerHTML=preview();navigator.clipboard.writeText(tmp.innerText).then(()=>$('msg').textContent='Copied. Paste into Word.',()=>$('msg').textContent='Copy was blocked by the browser.');return}
+ if(x.reset){if(b.dataset.armed){S=blank();render()}else{b.dataset.armed=1;b.textContent='Tap again to erase this LOE'}return}
+});
+function start(h){S=blank();try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.loe)S=Object.assign(S,s)}catch(e){}if(h&&h.loe)S=Object.assign(blank(),h);if(S.defer&&S.defer.n&&!S.defer.kind)S.defer.kind=S.ses[0]&&S.ses[0].src==='ddg'?'gate':'paper';
+ $('panel').innerHTML='<p>Loading the flight, DDG and QRH lists…</p>';
+ const VERSION='2026.12.31.2';fetch('data.json?v='+VERSION+'&t='+Date.now()).then(r=>r.json()).then(d=>{D=d;SERVED=d.meta.updated||'';try{const l=JSON.parse(localStorage.getItem(DKEY)||'null');if(l&&l.meta&&((l.meta.dirty&&l.meta.base>=SERVED)||(l.meta.base||'')>SERVED))D=l;else localStorage.removeItem(DKEY)}catch(e){}$('ver').textContent=`Version ${VERSION} · Manual data updated ${D.meta.updated||''} · manual revisions are on the Manuals tab`;render()}).catch(()=>{$('panel').innerHTML='<p class="bad">The builder data did not load. Reload the page.</p>'})}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
+}
+</script>
+</body>
+</html>
