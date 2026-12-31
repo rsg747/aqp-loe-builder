@@ -105,7 +105,7 @@ aside .box{border:1px solid var(--line);border-radius:12px;padding:14px;margin-b
 <script>
 {
 let D=null; let S=null;
-const KEY='loe-builder-draft-v1';const LIB='loe-builder-library-v1';const VERSION='2026.12.31.5';let NEWV='',SAVEDAT='';const DKEY='loe-builder-data-edits-v1';
+const KEY='loe-builder-draft-v1';const LIB='loe-builder-library-v1';const VERSION='2026.12.31.6';let NEWV='',SAVEDAT='';const DKEY='loe-builder-data-edits-v1';
 const PH=['Ground','Takeoff','Climb','Cruise','Descent','Approach','Landing','After Landing'];
 const PDEF={Ground:['SOP','COM','1.1, 1.2.3, 1.3.1, 1.4.1'],Takeoff:['FPM','SOP','2.1'],Climb:['FPA','SOP','3.1'],Cruise:['SOP','SA','4.1, 4.1.1, 4.1.4'],Descent:['FPA','WM','5.1.1'],Approach:['FPM','SOP','6.5'],Landing:['FPM','SA','7.1'],'After Landing':['SOP','COM','8.1.1, 8.1.2, 8.1.5']};
 const BEH={1:[['SA 14.1.7.1','Accurately identify and assess the state of the aircraft and its systems']],
@@ -159,7 +159,7 @@ function genDDG(fleet,n){const e=D.ddg[fleet].find(x=>x.n===n);const parts=e.t.s
  const o={src:'ddg',fleet,key:n,name:`${sh} deferred at the gate`,phase:'Ground',trigger:`Maintenance defers ${sh} under DDG ${n}.`,
   focus:`The crew will apply DDG ${n}, complete the (O) procedure and confirm the effect on the flight with Dispatch.`,
   flow:`At the gate, Maintenance defers ${sh} (DDG ${n}).${e.prov?' Provisos: '+e.prov:''}${e.ops?' (O): '+e.ops:''}${e.note?' Operations Note: '+e.note:''} Dispatch amends the release if the route or performance changes.`,
-  cond:'',tpo:'1.1, 1.1.2, 1.2.3',threat:'Latent',crit:'Time - FOR-DEC',sol:'Rule-Based',diff:2,sc:sc.map(x=>x[0]),pnotes:{},lines:L,
+  cond:'',at:{gnd:'At the gate during preflight, before the release is accepted'},tpo:'1.1, 1.1.2, 1.2.3',threat:'Latent',crit:'Time - FOR-DEC',sol:'Rule-Based',diff:2,sc:sc.map(x=>x[0]),pnotes:{},lines:L,
   ref:{title:`DDG ${n} – ${e.t}`,cond:e.prov||'',obj:'',steps:e.ops?[e.ops]:[],note:e.note||'',parsed:!!e.body},reviewed:false};o.mref=mrefs(o);return o}
 const MAN=id=>{const m=(D.refs?.manuals||[]).find(x=>x.id===id);return m?`${m.name} ${m.rev}`:id};
 const WHEN={inflight:'Every in-flight SES',gate:'Every gate deferral SES',nearest:'Checklist says land at nearest suitable',ldg:'Checklist calls for landing distance',heavy:'Heavy flight',etops:'ETOPS flight'};
@@ -193,6 +193,19 @@ const QS=id=>(D.qs||[]).find(x=>x.id===id);
 function tpoPick(p,label){const ids=tpoList(get(p));const grp={};(D.qs||[]).forEach(x=>{const g=x.id.split('.')[0];(grp[g]=grp[g]||[]).push(x)});
  return `<div style="grid-column:1/-1"><label>${esc(label||'TPO/SPO (filled in for you; the SME checks each one)')}</label><div class="chips">${ids.map(id=>{const x=QS(id);return `<span class="chip ${x?'':'bad'}"><b>${esc(id)}</b> ${x?esc(x.t)+(x.k==='TPO'?' (TPO)':''):'Not found in the Qualification Standards'}<button data-tporm="${p}|${esc(id)}" aria-label="Remove ${esc(id)}">✕</button></span>`}).join('')||'<span class="wc">None picked</span>'}</div>
 <select data-tpoadd="${p}" aria-label="Add a TPO or SPO"><option value="">+ Add a TPO or SPO</option>${Object.keys(grp).map(g=>`<optgroup label="${g}.x">${grp[g].filter(x=>!ids.includes(x.id)).map(x=>`<option value="${x.id}">${x.id} ${esc(x.t)}${x.k==='TPO'?' (TPO)':''}</option>`).join('')}</optgroup>`).join('')}</select></div>`}
+const GT=ph=>ph==='Ground'||ph==='Takeoff';
+function whereTxt(s){const a=s.at||{};if(GT(s.phase))return [a.gnd,a.alt&&`passing ${a.alt}`].filter(Boolean).join(', ');
+ const p=[a.alt&&`at ${a.alt}`,a.fix&&`over ${a.fix}`,a.ll&&`(${a.ll})`,a.ref].filter(Boolean);return p.join(' ')}
+function atOK(s){const a=s.at||{};return GT(s.phase)?!!(a.gnd||'').trim():!!(a.alt||'').trim()&&!!((a.fix||'')+(a.ll||'')+(a.ref||'')).trim()}
+function applyAt(s){const w=whereTxt(s);if(!w)return;const nm=s.src==='ddg'?'':s.name;if(!s.trigEdited&&s.src!=='ddg')s.trigger=`${nm} shows ${w}.`;
+ if(s.src==='qrh')s.flow=s.flow.replace(/^(.*?) shows [^.]*\./,`$1 shows ${w}.`)}
+function routeFixes(){return [...new Set(String(S.f?.route||'').split(/[\s/]+/).filter(t=>/^[A-Z][A-Z0-9]{2,5}$/.test(t)&&!/^(DCT|F\d+|M\d+)$/.test(t)))]}
+function atBlock(P,s){const a=s.at||(s.at={});const g=GT(s.phase);const ok=atOK(s);
+ return `<div class="ln" style="grid-column:1/-1;border-color:${ok?'var(--line)':'var(--warn)'}"><div class="hd"><b>Where and when it starts</b><span class="${ok?'ok':'warn'}">${ok?'Set':'Required: the crew decides from this exact point'}</span></div>
+${g?`<div class="grid2">${fld(P+'.at.gnd',s.phase==='Ground'?'Exactly when and where (for example: at the gate before pushback; taxiing on Twy B at B4)':'Exactly when (for example: at 80 kt; at V1; passing 400 ft AGL)')}${fld(P+'.at.alt','Altitude or height, if any (optional)')}</div>`
+:`<div class="grid2">${fld(P+'.at.alt','Altitude or flight level (for example FL340, 8,000 ft)')}<div><label for="f-${P}.at.fix">Waypoint or fix on the route</label><input id="f-${P}.at.fix" data-k="${P}.at.fix" value="${esc(a.fix||'')}" list="fixes" autocomplete="off"></div>
+${fld(P+'.at.ll','Lat/long (for example N50°00 W133°00)')}${fld(P+'.at.ref','Distance or time from a reference (for example 120 NM before PANC; 2:10 after takeoff)')}</div><p class="wc">Give the altitude and at least one of: waypoint, lat/long, or distance/time. The nearest-airport decision depends on this point.</p>`}
+${ok?`<p style="margin:4px 0">Trigger: <b>${esc(s.name)} shows ${esc(whereTxt(s))}.</b></p>`:''}</div>`}
 function blankSES(){const L=[1,2,3,4,5,6,7,8,9].map(n=>line(n));return {src:'blank',name:'',phase:'Cruise',trigger:'',focus:'',flow:'',cond:'',tpo:'',threat:'Unanticipated',crit:'Time - FOR-DEC',sol:'Knowledge-Based',diff:3,sc:['',''],pnotes:{},lines:L,reviewed:false}}
 const yOf=l=>l.na?'N/A':(l.sc.length&&l.harm?'Y':'N');
 function buildPhases(){const f=S.f;if(!f)return;const heavy=S.cls==='heavy';
@@ -221,6 +234,7 @@ function checks(){const c=[];const add=(ok,t,w)=>c.push([ok?'ok':(w?'warn':'bad'
   const used=new Set(s.lines.flatMap(l=>l.sc));add(s.sc.every((t,j)=>t&&used.has(j+1)),`${n}: every success criterion is written and names a line`);
   add(s.lines.some(l=>yOf(l)==='Y'),`${n}: at least one Y`);
   add(s.lines.every(l=>!/^(FPM|FPA)/.test(l.code)),`${n}: no Handling or Automation (field 16)`);
+  add(atOK(s),`${n}: exact start point set (${GT(s.phase)?'when and where on the ground or takeoff':'altitude and position'})`);
   add(s.src==='blank'||s.reviewed,`${n}: SME reviewed against the source`);
   add(tpoList(s.tpo).length&&tpoList(s.tpo).every(QS),`${n}: every TPO/SPO is in the Qualification Standards`);
  });
@@ -280,7 +294,7 @@ ${gate?`<div class="note">This SES comes from the gate deferral (DDG ${esc(S.def
 <div><label>Threat type</label><select data-k="${P}.threat">${opt(s.threat,['Anticipated','Unanticipated','Latent'])}</select></div>
 <div><label>Criticality</label><select data-k="${P}.crit">${opt(s.crit,['No Time - Contingency Plan','Time - FOR-DEC'])}</select></div>
 <div><label>Solution strategy</label><select data-k="${P}.sol">${opt(s.sol,['Rule-Based','Knowledge-Based'])}</select></div>${fld(P+'.trigger','Trigger')}</div>
-${fld(P+'.focus','SES focus (what the crew will do)','ta')}${fld(P+'.flow','SES flow','ta')}${fld(P+'.cond','Conditions (weather, weight, position when it starts)','ta')}${fld(P+'.mref','Manual references (filled from the Manuals tab; SME checks each against the current revision)','ta')}
+${atBlock(P,s)}<datalist id="fixes">${routeFixes().map(x=>`<option value="${x}">`).join('')}</datalist>${fld(P+'.focus','SES focus (what the crew will do)','ta')}${fld(P+'.flow','SES flow','ta')}${fld(P+'.cond','Conditions (weather, weight, position when it starts)','ta')}${fld(P+'.mref','Manual references (filled from the Manuals tab; SME checks each against the current revision)','ta')}
 <h3 style="margin-top:18px">Success criteria</h3><p class="wc">Number what must happen for the objective to be met. Then tick each line a criterion names.</p>
 ${s.sc.map((t,j)=>`<div class="row" style="margin:6px 0"><b style="width:46px">SC ${j+1}</b><input data-k="${P}.sc.${j}" value="${esc(t)}" style="flex:1"><button data-delsc="${i}.${j}" aria-label="Remove SC ${j+1}">Remove</button></div>`).join('')}
 <button data-addsc="${i}">Add a success criterion</button>
@@ -344,7 +358,7 @@ function saveD(clean){try{D.meta.base=D.meta.base||D.meta.updated;D.meta.dirty=!
 function setD(p,v){const ks=p.split('.');let o=D;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=v}
 function preview(){const f=S.f;if(!f)return '<p>Pick a flight to see the storyboard.</p>';const t=total();
  const ses=S.ses.map((s,i)=>!s?'':`<h3>SES ${i+1}: ${esc(s.name)}</h3><table><tr><th>Event Set ID</th><td>${esc((S.loe.id||'LOE').replace('CQ',''))}_SES_${i+1} [coordinate with TRK]</td><th>Difficulty</th><td>${s.diff}</td></tr>
-<tr><th>SES focus</th><td colspan="3">${esc(s.focus)}</td></tr><tr><th>SES flow</th><td colspan="3">${esc(s.flow)}</td></tr><tr><th>Trigger</th><td colspan="3">${esc(s.trigger)}</td></tr>
+<tr><th>SES focus</th><td colspan="3">${esc(s.focus)}</td></tr><tr><th>SES flow</th><td colspan="3">${esc(s.flow)}</td></tr><tr><th>Starts at</th><td colspan="3">${esc(whereTxt(s)||'NOT SET')}</td></tr><tr><th>Trigger</th><td colspan="3">${esc(s.trigger)}</td></tr>
 <tr><th>Conditions</th><td>${esc(s.cond)}</td><th>TPO/SPO</th><td>${esc(s.tpo)}</td></tr><tr><th>Threat type</th><td>${esc(s.threat)}</td><th>Criticality / strategy</th><td>${esc(s.crit)} · ${esc(s.sol)}</td></tr>
 ${s.mref?`<tr><th>References</th><td colspan="3">${esc(s.mref).replace(/\n/g,'<br>')}</td></tr>`:''}<tr><th>Success criteria</th><td colspan="3">${s.sc.map((x,j)=>`SC ${j+1}: ${esc(x)}`).join('<br>')}</td></tr></table>
 <table><tr><th>Observable pilot action (look for)</th><th>Crew/Duty</th><th>TEM comp</th><th>Behavioral marker</th><th>Success criteria</th></tr>${s.lines.map(l=>{const y=yOf(l);return `<tr><td>OB ${l.n} ${esc(l.step)}: ${esc(l.beh)}. Look for: ${esc(l.na?l.naWhy:l.lf)}</td><td>${l.na?'N/A':esc(l.duty)}</td><td>${l.na?'—':esc(l.code.split(' ')[0])}</td><td>${l.na?'—':esc(l.code)}</td><td>${y}${y==='Y'?' (SC '+l.sc.join(', ')+')':''}</td></tr>`}).join('')}</table>`).join('');
@@ -374,10 +388,12 @@ function onInput(e){const t=e.target;const k=t.dataset.k;
  if(t.id==='loadf'){const fi=t.files[0];if(!fi)return;fi.text().then(x=>{try{const o=JSON.parse(x);if(!o.loe||!o.ses)throw 0;S=Object.assign(blank(),o);S.uid=uid();S.tab='start';render()}catch(_){ $('msg').textContent='That file is not an LOE Builder draft.'}});return}
  if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(/\.(diff)$/.test(k))v=+v;
  set(k,v);if(k.startsWith('phases.'))S.phEdited=true;
- const soft=e.type==='input'&&t.type!=='checkbox'&&!/^(defer\.q|q\.|me\.q)/.test(k);
+ const soft=e.type==='input'&&t.type!=='checkbox'&&!/^(defer\.q|q\.|me\.q)/.test(k)&&!/\.at\./.test(k);
  if(soft){const m=k.match(/(ses\.\d\.lines\.\d)\.lf$/);if(m){const w=$('wc-'+m[1]);if(w){w.textContent=`(${words(v)}/12 words)`;w.className=words(v)>12?'bad':'wc'}}side();save();const p=$('prev');if(p)p.innerHTML=preview();return}
  if(k==='defer.fleet'){S.defer.ch='';S.defer.q=''}if(k==='me.fleet'){S.me.ch='';S.me.q='';S.me.m='ddg'+v;S.me.sel=null}
  if(/^(defer\.q|q\.\d|me\.q)$/.test(k)){const pos=t.selectionStart;render();const n=document.querySelector(`[data-k="${k}"]`);if(n){n.focus();n.setSelectionRange(pos,pos)}return}
+ const am=k.match(/^ses\.(\d)\.at\./);if(am){applyAt(S.ses[+am[1]]);const pos=t.selectionStart;render();const n=document.querySelector(`[data-k="${k}"]`);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}return}
+ if(/^ses\.\d\.trigger$/.test(k))get(k.replace('.trigger','')).trigEdited=true;
  const pm=k.match(/^ses\.(\d)\.phase$/);if(pm){const sx=S.ses[+pm[1]];if(sx.src!=='blank'){const st=stab(v);const l2=sx.lines[1];const b2=BEH[2].find(z=>z[0]===st[0]);Object.assign(l2,{code:b2[0],beh:b2[1],lf:st[1],duty:st[2]});if(sx.src==='qrh')sx.tpo=`${PDEF[v][2]}, 9.2.1, 10.1.2`;}}
  if(/^ses\.\d\.(phase|name)$/.test(k)&&!S.phEdited)S.phases=null;
  render()}
