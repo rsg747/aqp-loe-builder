@@ -120,7 +120,7 @@ const TABS=[['start','1 Start'],['flight','2 Flight'],['defer','3 Deferral'],['s
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const words=s=>String(s||'').trim().split(/\s+/).filter(Boolean).length;
 const $=id=>document.getElementById(id);
-function blank(){return {tab:'start',loe:{id:'',sme:'',date:'',fleet:'Both (-400 and 747-8 SIM 4)'},cls:'',fid:'',f:null,defer:{fleet:'400',n:'',t:'',none:false,q:'',kind:''},ses:[null,null],q:['',''],qf:['400','400'],src:['qrh','qrh'],ph:['Cruise','Cruise'],un:['',''],pend:[null,null],phases:null,phEdited:false};}
+function blank(){return {tab:'start',loe:{id:'',sme:'',date:'',fleet:'Both (-400 and 747-8 SIM 4)'},cls:'',fid:'',f:null,defer:{fleet:'400',n:'',t:'',none:false,q:'',kind:'',ch:''},ses:[null,null],q:['',''],qf:['400','400'],src:['qrh','qrh'],ph:['Cruise','Cruise'],un:['',''],pend:[null,null],phases:null,phEdited:false};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} window.claude?.hot?.snapshot?.(()=>S);}
 function get(p){return p.split('.').reduce((o,k)=>o==null?o:o[k],S)}
 function set(p,v){const ks=p.split('.');let o=S;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=v}
@@ -166,6 +166,13 @@ function mrefs(o){const R=D.refs;if(!R)return '';const out=[];const add=(id,t)=>
  else if(o.src==='ddg'){add(o.fleet==='8'?'ddg8':'ddg400',`DDG ${o.key}`);const a=R.ata.find(z=>z.ata===o.key.split('-')[0]);row=a&&R.chapters.find(c=>c.n===a.ch);flags.gate=true;flags.heavy=false;flags.etops=false}
  if(row){add(o.fleet==='8'?'fcom2_8':'fcom2_400',row.fcom2&&`Chapter ${row.fcom2}`);add('fcom1',row.fcom1);if(o.src==='qrh')add('fcom1',row.sp);if(o.src==='qrh')add('fctm',row.fctm)}
  R.rules.forEach(r=>{if(flags[r.when])add(r.man,r.ref)});return out.join('\n')}
+function ddgMenu(fleet,base,attr,selN,selIdx){const st=get(base);const L=D.ddg[fleet];const q=(st.q||'').toLowerCase().trim();const AN=D.refs.ataNames||{};
+ const chs=[...new Set(L.map(x=>x.n.split('-')[0]))];
+ const items=q?L.map((x,i)=>[x,i]).filter(([x])=>(x.n+' '+x.t).toLowerCase().includes(q)).slice(0,80):st.ch?L.map((x,i)=>[x,i]).filter(([x])=>x.n.split('-')[0]===st.ch):[];
+ return `<div class="grid2"><div><label>DDG</label><select data-k="${base}.fleet">${opt(fleet,['400','8'],x=>MAN(x==='400'?'ddg400':'ddg8'))}</select></div>
+<div><label>Chapter</label><select data-k="${base}.ch"><option value="">Pick a chapter</option>${opt(st.ch,chs,c=>`${c} ${AN[c]||''} (${L.filter(x=>x.n.startsWith(c+'-')).length})`)}</select></div></div>
+<label>Or search (number or words, for example 34-61 or demand pump)</label><input data-k="${base}.q" value="${esc(st.q||'')}" autocomplete="off">
+${items.length?`<div class="list" style="max-height:420px">${items.map(([x,i])=>{const lv=Math.max(0,(x.lvl||3)-3);const v=attr==='data-msel'?String(i):x.n;const on=attr==='data-msel'?selIdx===String(i):selN===x.n;return `<button ${attr}="${esc(v)}" aria-pressed="${on}" style="padding-left:${12+lv*22}px"><b>${esc(x.n)}</b> ${esc(lv?x.t.split(' › ').slice(-lv).join(' › '):x.t)}</button>`}).join('')}</div><p class="wc">${q&&items.length>=80?'Showing the first 80 matches. Type more to narrow. ':''}Indented lines are the dispatch conditions under an item. Check the item page in the DDG.</p>`:(q?'<p class="wc">No match.</p>':'')}`}
 function blankSES(){const L=[1,2,3,4,5,6,7,8,9].map(n=>line(n));return {src:'blank',name:'',phase:'Cruise',trigger:'',focus:'',flow:'',cond:'',tpo:'',threat:'Unanticipated',crit:'Time - FOR-DEC',sol:'Knowledge-Based',diff:3,sc:['',''],pnotes:{},lines:L,reviewed:false}}
 const yOf=l=>l.na?'N/A':(l.sc.length&&l.harm?'Y':'N');
 function buildPhases(){const f=S.f;if(!f)return;const heavy=S.cls==='heavy';
@@ -220,17 +227,12 @@ ${S.f?`<div class="note">${esc(S.f.note)} Weights are from the LOE ${S.fid} draf
 <div class="grid2">${fld('f.cs','Flight number')}${fld('f.dep','Departure')}${fld('f.arr','Arrival')}${fld('f.fl','Cruise level')}${fld('f.status','Aircraft status and stand')}${fld('f.zfw','ZFW (t) [PE]')}${fld('f.tof','Takeoff fuel (t) [PE]')}${fld('f.tow','Takeoff weight (t) [PE]')}</div>
 <label style="color:var(--ink);display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-k="f.etops" ${S.f.etops?'checked':''} style="width:auto">ETOPS flight (adds the FOM ETOPS diversion reference)</label>${fld('f.route','Route','ta')}${fld('f.wx','Weather','ta')}
 <div class="btns"><button class="go" data-tab="defer">Next: deferral</button></div>`:''}`},
-defer(){const d=S.defer;const L=D.ddg[d.fleet];const q=d.q.toLowerCase().trim();
- const hits=q?L.filter(x=>(x.n+' '+x.t).toLowerCase().includes(q)).slice(0,60):[];
- const K=d.kind||(d.none?'none':'');
+defer(){const d=S.defer;const K=d.kind||(d.none?'none':'');
  return `<h2>Deferral</h2><p class="lead">Is there a deferral on this flight, and when does the crew find out about it?</p>
 <div class="big"><button class="card" data-dkind="none" aria-pressed="${K==='none'}"><b>No deferral</b><small>Clean aircraft</small></button>
 <button class="card" data-dkind="paper" aria-pressed="${K==='paper'}"><b>Already on the aircraft</b><small>On the release and paperwork when the crew arrives. Reviewed in the Ground phase; not an event set.</small></button>
 <button class="card" data-dkind="gate" aria-pressed="${K==='gate'}"><b>Deferred at the gate</b><small>Maintenance defers it during preflight. This is always SES 1, built from the DDG item.</small></button></div>
-${K&&K!=='none'?`<div class="row"><select data-k="defer.fleet" aria-label="DDG" style="width:auto">${opt(d.fleet,['400','8'],x=>x==='400'?'DDG 747-400 (v22)':'DDG 747-8')}</select></div>
-<label for="f-dq">Search the DDG (number or words, for example 34-61 or FMC or demand pump)</label><input id="f-dq" data-k="defer.q" value="${esc(d.q)}" autocomplete="off">
-${d.n?`<div class="note"><b>Selected:</b> DDG ${esc(d.n)} — ${esc(d.t)}</div>`:''}
-${q?`<div class="list">${hits.length?hits.map(x=>`<button data-ddg="${esc(x.n)}" aria-pressed="${d.n===x.n}"><b>${esc(x.n)}</b> ${esc(x.t)}</button>`).join(''):'<p style="padding:10px">No match.</p>'}</div><p class="wc">${hits.length>=60?'Showing the first 60 matches. Type more to narrow.':''} Titles come from the DDG table of contents; check the item page.</p>`:''}`:''}
+${K&&K!=='none'?`${d.n?`<div class="note"><b>Selected:</b> DDG ${esc(d.n)} — ${esc(d.t)}</div>`:''}${ddgMenu(d.fleet,'defer','data-ddg',d.n)}`:''}
 <div class="btns"><button class="go" data-tab="s0">Next: SES 1</button></div>`},
 ses(i){const G=S.defer.kind==='gate'&&!!S.defer.n;if(i===0&&G&&!S.ses[0]){S.ses[0]=genDDG(S.defer.fleet,S.defer.n)}const s=S.ses[i];const q=S.q[i].toLowerCase().trim();const fq=S.qf[i];const src='qrh';const gate=i===0&&G;
  let list='';
@@ -285,7 +287,7 @@ out(){const c=checks();const bad=c.filter(x=>x[0]==='bad').length;
 <div class="prev" id="prev">${preview()}</div>`}};
 V.man=function(){const R=D.refs;const ed=dataEdited();const ms=R.manuals.map(m=>m.id);
  const inp=(p,v,w)=>`<input data-dk="${p}" value="${esc(v)}" style="${w?'width:'+w:''}">`;
- const it=S.me||(S.me={m:'qrh400',q:'',sel:null});
+ const it=S.me||(S.me={m:'qrh400',q:'',sel:null});it.fleet=it.m.slice(3);
  const list=it.m.startsWith('qrh')?Object.keys(D.qrh[it.m.slice(3)]).map(k=>({k,t:k+' · '+D.qrh[it.m.slice(3)][k].page})):D.ddg[it.m.slice(3)].map((x,i)=>({k:String(i),t:x.n+' '+x.t}));
  const q=it.q.toLowerCase().trim();const hits=q?list.filter(x=>x.t.toLowerCase().includes(q)).slice(0,40):[];
  let form='';if(it.sel!==null){const f=it.m.slice(3);
@@ -306,8 +308,8 @@ ${ed?`<div class="note"><b>${ed==='dirty'?'You have manual edits on this device 
 <h3>3. References added by situation</h3><div class="tw"><table class="et"><tr><th>When</th><th>Manual</th><th>Section and title</th><th></th></tr>${R.rules.map((r,i)=>`<tr><td><select data-dk="refs.rules.${i}.when">${opt(r.when,Object.keys(WHEN),k=>WHEN[k])}</select></td><td><select data-dk="refs.rules.${i}.man">${opt(r.man,ms,MAN)}</select></td><td>${inp(`refs.rules.${i}.ref`,r.ref)}</td><td><button data-mrm="rules.${i}" aria-label="Remove">Remove</button></td></tr>`).join('')}</table></div><button data-madd="rules">Add a reference</button>
 <details><summary style="cursor:pointer;min-height:44px;padding:10px 0;font-weight:600">4. DDG chapter (ATA) to FCOM Vol 2 chapter</summary><div class="tw"><table class="et"><tr><th>ATA (first part of the DDG number)</th><th>QRH/FCOM chapter</th><th></th></tr>${R.ata.map((a,i)=>`<tr><td>${inp(`refs.ata.${i}.ata`,a.ata)}</td><td>${inp(`refs.ata.${i}.ch`,a.ch)}</td><td><button data-mrm="ata.${i}">Remove</button></td></tr>`).join('')}</table></div><button data-madd="ata">Add a row</button></details>
 <h3>5. QRH checklists and DDG items</h3><p class="wc">Fix, add or delete an item when the QRH or DDG is revised. Copy the text from Comply.</p>
-<div class="grid2"><div><label>List</label><select data-mk="m">${opt(it.m,['qrh400','qrh8','ddg400','ddg8'],MAN)}</select></div><div><label>Search</label><input data-mk="q" value="${esc(it.q)}" autocomplete="off"></div></div>
-${q?`<div class="list">${hits.map(x=>`<button data-msel="${esc(x.k)}" aria-pressed="${it.sel===x.k}">${esc(x.t)}</button>`).join('')||'<p style="padding:10px">No match.</p>'}</div>`:''}
+<div class="grid2"><div><label>List</label><select data-mk="m">${opt(it.m,['qrh400','qrh8','ddg400','ddg8'],MAN)}</select></div>${it.m.startsWith('qrh')?`<div><label>Search</label><input data-mk="q" value="${esc(it.q)}" autocomplete="off"></div>`:''}</div>
+${it.m.startsWith('ddg')?ddgMenu(it.m.slice(3),'me','data-msel',null,it.sel):(q?`<div class="list">${hits.map(x=>`<button data-msel="${esc(x.k)}" aria-pressed="${it.sel===x.k}">${esc(x.t)}</button>`).join('')||'<p style="padding:10px">No match.</p>'}</div>`:'')}
 <div class="btns"><button data-mnew="1">Add a new ${it.m.startsWith('qrh')?'checklist':'DDG item'}</button></div>${form}`};
 let SERVED='';function dataEdited(){const m=D.meta||{};return m.dirty?'dirty':((m.base||'')>SERVED?'pending':'')}
 function saveD(clean){try{D.meta.base=D.meta.base||D.meta.updated;D.meta.dirty=!clean;localStorage.setItem(DKEY,JSON.stringify(D))}catch(e){const m=$('mmsg');if(m)m.textContent='This device could not store the edits: download the data file now.'}}
@@ -343,9 +345,10 @@ function onInput(e){const t=e.target;const k=t.dataset.k;
  if(t.id==='loadf'){const fi=t.files[0];if(!fi)return;fi.text().then(x=>{try{const o=JSON.parse(x);if(!o.loe||!o.ses)throw 0;S=Object.assign(blank(),o);S.tab='start';render()}catch(_){ $('msg').textContent='That file is not an LOE Builder draft.'}});return}
  if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;if(/\.(diff)$/.test(k))v=+v;
  set(k,v);if(k.startsWith('phases.'))S.phEdited=true;
- const soft=e.type==='input'&&t.type!=='checkbox'&&!/^(defer\.q|q\.)/.test(k);
+ const soft=e.type==='input'&&t.type!=='checkbox'&&!/^(defer\.q|q\.|me\.q)/.test(k);
  if(soft){const m=k.match(/(ses\.\d\.lines\.\d)\.lf$/);if(m){const w=$('wc-'+m[1]);if(w){w.textContent=`(${words(v)}/12 words)`;w.className=words(v)>12?'bad':'wc'}}side();save();const p=$('prev');if(p)p.innerHTML=preview();return}
- if(/^(defer\.q|q\.\d)$/.test(k)){const pos=t.selectionStart;render();const n=document.querySelector(`[data-k="${k}"]`);if(n){n.focus();n.setSelectionRange(pos,pos)}return}
+ if(k==='defer.fleet'){S.defer.ch='';S.defer.q=''}if(k==='me.fleet'){S.me.ch='';S.me.q='';S.me.m='ddg'+v;S.me.sel=null}
+ if(/^(defer\.q|q\.\d|me\.q)$/.test(k)){const pos=t.selectionStart;render();const n=document.querySelector(`[data-k="${k}"]`);if(n){n.focus();n.setSelectionRange(pos,pos)}return}
  const pm=k.match(/^ses\.(\d)\.phase$/);if(pm){const sx=S.ses[+pm[1]];if(sx.src!=='blank'){const st=stab(v);const l2=sx.lines[1];const b2=BEH[2].find(z=>z[0]===st[0]);Object.assign(l2,{code:b2[0],beh:b2[1],lf:st[1],duty:st[2]});if(sx.src==='qrh')sx.tpo=`${PDEF[v][2]}, 9.2.1, 10.1.2`;}}
  if(/^ses\.\d\.(phase|name)$/.test(k)&&!S.phEdited)S.phases=null;
  render()}
@@ -386,7 +389,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 });
 function start(h){S=blank();try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.loe)S=Object.assign(S,s)}catch(e){}if(h&&h.loe)S=Object.assign(blank(),h);if(S.defer&&S.defer.n&&!S.defer.kind)S.defer.kind=S.ses[0]&&S.ses[0].src==='ddg'?'gate':'paper';
  $('panel').innerHTML='<p>Loading the flight, DDG and QRH lists…</p>';
- const VERSION='2026.12.31.2';fetch('data.json?v='+VERSION+'&t='+Date.now()).then(r=>r.json()).then(d=>{D=d;SERVED=d.meta.updated||'';try{const l=JSON.parse(localStorage.getItem(DKEY)||'null');if(l&&l.meta&&((l.meta.dirty&&l.meta.base>=SERVED)||(l.meta.base||'')>SERVED))D=l;else localStorage.removeItem(DKEY)}catch(e){}$('ver').textContent=`Version ${VERSION} · Manual data updated ${D.meta.updated||''} · manual revisions are on the Manuals tab`;render()}).catch(()=>{$('panel').innerHTML='<p class="bad">The builder data did not load. Reload the page.</p>'})}
+ const VERSION='2026.12.31.3';fetch('data.json?v='+VERSION+'&t='+Date.now()).then(r=>r.json()).then(d=>{D=d;SERVED=d.meta.updated||'';try{const l=JSON.parse(localStorage.getItem(DKEY)||'null');if(l&&l.meta&&((l.meta.dirty&&l.meta.base>=SERVED)||(l.meta.base||'')>SERVED))D=l;else localStorage.removeItem(DKEY)}catch(e){}$('ver').textContent=`Version ${VERSION} · Manual data updated ${D.meta.updated||''} · manual revisions are on the Manuals tab`;render()}).catch(()=>{$('panel').innerHTML='<p class="bad">The builder data did not load. Reload the page.</p>'})}
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
 }
 </script>
